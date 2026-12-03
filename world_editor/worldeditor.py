@@ -1,0 +1,400 @@
+"""Paint and export isometric worlds using the project's individual tile assets."""
+
+import sys
+from pathlib import Path
+
+import pygame
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from world_editor.world_data import (
+    GRID_HEIGHT,
+    GRID_WIDTH,
+    HALF_TILE_HEIGHT,
+    HALF_TILE_WIDTH,
+    OUTDOOR_ATLAS_ASSET,
+    OUTDOOR_ATLAS_HEIGHT,
+    OUTDOOR_ATLAS_WIDTH,
+    OUTDOOR_TILE_HEIGHT,
+    OUTDOOR_TILE_WIDTH,
+    PROJECT_ROOT as DATA_ROOT,
+    WORLD_PATH,
+    load_tile_image,
+    load_world,
+    new_world,
+    save_world,
+    tile_reference_key,
+)
+
+
+MAP_WIDTH = (GRID_WIDTH + GRID_HEIGHT) * HALF_TILE_WIDTH
+MAP_HEIGHT = (GRID_WIDTH + GRID_HEIGHT) * HALF_TILE_HEIGHT
+SIDEBAR_WIDTH = 320
+WINDOW_HEIGHT = 600
+WINDOW_WIDTH = MAP_WIDTH + SIDEBAR_WIDTH
+MAP_OFFSET_Y = (WINDOW_HEIGHT - MAP_HEIGHT) // 2
+PALETTE_COLUMNS = 3
+PALETTE_CELL_HEIGHT = 68
+PALETTE_GAP = 6
+
+
+class WorldEditor:
+    def __init__(self):
+        pygame.init()
+        self.screen = pygame.display.set_mode((WINDOW_WIDTH, WINDOW_HEIGHT))
+        pygame.display.set_caption(
+            "World Editor | Left-click: paint/select | Right-click: erase | Ctrl+S: export"
+        )
+        self.clock = pygame.time.Clock()
+        self.title_font = pygame.font.SysFont("arial", 22, bold=True)
+        self.font = pygame.font.SysFont("arial", 15)
+        self.small_font = pygame.font.SysFont("arial", 12)
+
+        self.sidebar_x = MAP_WIDTH
+        self.palette_area = pygame.Rect(self.sidebar_x + 16, 104, 288, 294)
+        self.export_button = pygame.Rect(self.sidebar_x + 16, 456, 288, 36)
+        self.load_button = pygame.Rect(self.sidebar_x + 16, 500, 288, 36)
+        self.clear_button = pygame.Rect(self.sidebar_x + 16, 544, 288, 36)
+        self.palette_scroll = 0
+        self.tile_images = {}
+        self.palette = self.load_palette()
+        self.selected_index = 0 if self.palette else None
+        self.world = load_world()
+        self.hover_tile = None
+        self.status = f"Export writes {WORLD_PATH.name}; main.py loads it on startup."
+
+    def load_palette(self):
+        tile_directory = DATA_ROOT / "assets" / "tiles"
+        palette = []
+        for asset_path in sorted(tile_directory.rglob("*.png")):
+            if asset_path.stat().st_size > 2_000_000:
+                continue
+            image = pygame.image.load(str(asset_path)).convert_alpha()
+            if image.get_width() > 256 or image.get_height() > 256:
+                continue
+
+            relative_path = asset_path.relative_to(DATA_ROOT).as_posix()
+            name = asset_path.stem
+            layer = (
+                "overlay"
+                if name.lower().startswith(("wall_", "object_", "prop_"))
+                else "ground"
+            )
+            palette.append(
+                {
+                    "asset": relative_path,
+                    "name": name,
+                    "layer": layer,
+                    "image": self.get_tile_image(relative_path),
+                }
+            )
+
+        for row in range(OUTDOOR_ATLAS_HEIGHT // OUTDOOR_TILE_HEIGHT):
+            for column in range(OUTDOOR_ATLAS_WIDTH // OUTDOOR_TILE_WIDTH):
+                asset = {
+                    "asset": OUTDOOR_ATLAS_ASSET,
+                    "rect": [
+                        column * OUTDOOR_TILE_WIDTH,
+                        row * OUTDOOR_TILE_HEIGHT,
+                        OUTDOOR_TILE_WIDTH,
+                        OUTDOOR_TILE_HEIGHT,
+                    ],
+                }
+                image = self.get_tile_image(asset)
+                if pygame.mask.from_surface(image).count() < 12:
+                    continue
+                palette.append(
+                    {
+                        "asset": asset,
+                        "name": f"outdoor {column + 1},{row + 1}",
+                        "layer": "ground",
+                        "image": image,
+                    }
+                )
+        return palette
+
+    def get_tile_image(self, asset_path):
+        cache_key = tile_reference_key(asset_path)
+        if cache_key not in self.tile_images:
+            self.tile_images[cache_key] = load_tile_image(asset_path)
+        return self.tile_images[cache_key]
+
+    def tile_center(self, grid_x, grid_y):
+        return (
+            (grid_x - grid_y) * HALF_TILE_WIDTH
+            + GRID_HEIGHT * HALF_TILE_WIDTH,
+            (grid_x + grid_y + 1) * HALF_TILE_HEIGHT
+            + MAP_OFFSET_Y,
+        )
+
+    @staticmethod
+    def is_inside_grid(grid_x, grid_y):
+        return 0 <= grid_x < GRID_WIDTH and 0 <= grid_y < GRID_HEIGHT
+
+    def pick_tile(self, screen_x, screen_y):
+        screen_y -= MAP_OFFSET_Y
+        for depth in range(GRID_WIDTH + GRID_HEIGHT - 2, -1, -1):
+            for grid_y in range(GRID_HEIGHT - 1, -1, -1):
+                grid_x = depth - grid_y
+                if not self.is_inside_grid(grid_x, grid_y):
+                    continue
+                center_x = (
+                    (grid_x - grid_y) * HALF_TILE_WIDTH
+                    + GRID_HEIGHT * HALF_TILE_WIDTH
+                )
+                center_y = (grid_x + grid_y + 1) * HALF_TILE_HEIGHT
+                if (
+                    abs(screen_x - center_x) / HALF_TILE_WIDTH
+                    + abs(screen_y - center_y) / HALF_TILE_HEIGHT
+                    <= 1
+                ):
+                    return grid_x, grid_y
+        return None
+
+    def palette_rect(self, index):
+        cell_width = (
+            self.palette_area.width
+            - PALETTE_GAP * (PALETTE_COLUMNS - 1)
+        ) // PALETTE_COLUMNS
+        row, column = divmod(index, PALETTE_COLUMNS)
+        return pygame.Rect(
+            self.palette_area.x + column * (cell_width + PALETTE_GAP),
+            self.palette_area.y
+            + row * (PALETTE_CELL_HEIGHT + PALETTE_GAP)
+            - self.palette_scroll,
+            cell_width,
+            PALETTE_CELL_HEIGHT,
+        )
+
+    def max_palette_scroll(self):
+        rows = (len(self.palette) + PALETTE_COLUMNS - 1) // PALETTE_COLUMNS
+        content_height = rows * (PALETTE_CELL_HEIGHT + PALETTE_GAP)
+        return max(0, content_height - self.palette_area.height)
+
+    def paint_tile(self, location):
+        if location is None or self.selected_index is None:
+            return
+        grid_x, grid_y = location
+        selected = self.palette[self.selected_index]
+        self.world["tiles"][grid_y][grid_x][selected["layer"]] = selected["asset"]
+
+    def erase_tile(self, location):
+        if location is None:
+            return
+        grid_x, grid_y = location
+        self.world["tiles"][grid_y][grid_x] = {
+            "ground": None,
+            "overlay": None,
+        }
+
+    def export_world(self):
+        try:
+            save_world(self.world)
+        except (OSError, ValueError) as error:
+            self.status = f"Export failed: {error}"
+        else:
+            self.status = f"Exported {WORLD_PATH.name}."
+
+    def load_exported_world(self):
+        try:
+            self.world = load_world()
+        except (OSError, ValueError) as error:
+            self.status = f"Load failed: {error}"
+        else:
+            self.status = f"Loaded {WORLD_PATH.name}."
+
+    def handle_event(self, event):
+        if event.type == pygame.QUIT:
+            return False
+        if event.type == pygame.KEYDOWN:
+            if event.key == pygame.K_ESCAPE:
+                return False
+            if event.key == pygame.K_s and event.mod & pygame.KMOD_CTRL:
+                self.export_world()
+            elif event.key == pygame.K_l:
+                self.load_exported_world()
+            elif event.key == pygame.K_n:
+                self.world = new_world()
+                self.status = "Started a new empty world."
+        elif event.type == pygame.MOUSEWHEEL:
+            if self.palette_area.collidepoint(pygame.mouse.get_pos()):
+                self.palette_scroll = max(
+                    0,
+                    min(
+                        self.max_palette_scroll(),
+                        self.palette_scroll
+                        - event.y * (PALETTE_CELL_HEIGHT + PALETTE_GAP),
+                    ),
+                )
+        elif event.type == pygame.MOUSEBUTTONDOWN:
+            if event.button == 1:
+                if self.export_button.collidepoint(event.pos):
+                    self.export_world()
+                elif self.load_button.collidepoint(event.pos):
+                    self.load_exported_world()
+                elif self.clear_button.collidepoint(event.pos):
+                    self.world = new_world()
+                    self.status = "Started a new empty world."
+                elif self.palette_area.collidepoint(event.pos):
+                    for index in range(len(self.palette)):
+                        if self.palette_rect(index).collidepoint(event.pos):
+                            self.selected_index = index
+                            break
+                else:
+                    self.paint_tile(self.pick_tile(*event.pos))
+            elif event.button == 3:
+                self.erase_tile(self.pick_tile(*event.pos))
+        elif event.type == pygame.MOUSEMOTION:
+            self.hover_tile = self.pick_tile(*event.pos)
+        return True
+
+    def draw_map(self):
+        self.screen.fill("#111012")
+        for depth in range(GRID_WIDTH + GRID_HEIGHT - 1):
+            for grid_y in range(GRID_HEIGHT):
+                grid_x = depth - grid_y
+                if not self.is_inside_grid(grid_x, grid_y):
+                    continue
+
+                center = self.tile_center(grid_x, grid_y)
+                points = [
+                    (center[0], center[1] - HALF_TILE_HEIGHT),
+                    (center[0] + HALF_TILE_WIDTH, center[1]),
+                    (center[0], center[1] + HALF_TILE_HEIGHT),
+                    (center[0] - HALF_TILE_WIDTH, center[1]),
+                ]
+                pygame.draw.polygon(self.screen, "#171618", points)
+                tile = self.world["tiles"][grid_y][grid_x]
+                for layer in ("ground", "overlay"):
+                    asset = tile[layer]
+                    if asset is None:
+                        continue
+                    image = self.get_tile_image(asset)
+                    self.screen.blit(image, image.get_rect(center=center))
+                pygame.draw.polygon(self.screen, "#514b45", points, width=1)
+
+        if self.hover_tile is not None:
+            center = self.tile_center(*self.hover_tile)
+            points = [
+                (center[0], center[1] - HALF_TILE_HEIGHT),
+                (center[0] + HALF_TILE_WIDTH, center[1]),
+                (center[0], center[1] + HALF_TILE_HEIGHT),
+                (center[0] - HALF_TILE_WIDTH, center[1]),
+            ]
+            pygame.draw.polygon(self.screen, "#c4a66e", points, width=2)
+
+    def draw_palette(self):
+        self.screen.fill("#211f20", (self.sidebar_x, 0, SIDEBAR_WIDTH, WINDOW_HEIGHT))
+        pygame.draw.line(
+            self.screen,
+            "#514b45",
+            (self.sidebar_x, 0),
+            (self.sidebar_x, WINDOW_HEIGHT),
+            2,
+        )
+        self.screen.blit(
+            self.title_font.render("WORLD EDITOR", True, "#e5d2a3"),
+            (self.sidebar_x + 16, 16),
+        )
+        self.screen.blit(
+            self.small_font.render("Left-click: select / paint", True, "#d0c8b7"),
+            (self.sidebar_x + 16, 52),
+        )
+        self.screen.blit(
+            self.small_font.render("Right-click: erase | Ctrl+S: export", True, "#d0c8b7"),
+            (self.sidebar_x + 16, 70),
+        )
+        self.screen.blit(
+            self.small_font.render("Scroll palette to browse outdoor.png", True, "#a9a092"),
+            (self.sidebar_x + 16, 88),
+        )
+
+        pygame.draw.rect(self.screen, "#111012", self.palette_area)
+        old_clip = self.screen.get_clip()
+        self.screen.set_clip(self.palette_area)
+        for index, tile in enumerate(self.palette):
+            rectangle = self.palette_rect(index)
+            if (
+                rectangle.bottom < self.palette_area.top
+                or rectangle.top > self.palette_area.bottom
+            ):
+                continue
+            selected = index == self.selected_index
+            pygame.draw.rect(
+                self.screen,
+                "#393531" if selected else "#292726",
+                rectangle,
+            )
+            pygame.draw.rect(
+                self.screen,
+                "#c4a66e" if selected else "#514b45",
+                rectangle,
+                width=2 if selected else 1,
+            )
+            self.screen.blit(
+                tile["image"],
+                tile["image"].get_rect(
+                    center=(rectangle.centerx, rectangle.y + 27)
+                ),
+            )
+            label = self.small_font.render(tile["name"], True, "#ddd5c5")
+            self.screen.blit(
+                label,
+                label.get_rect(
+                    center=(rectangle.centerx, rectangle.bottom - 11)
+                ),
+            )
+        self.screen.set_clip(old_clip)
+
+        if self.selected_index is not None:
+            selected = self.palette[self.selected_index]
+            selected_text = f"Selected: {selected['name']} ({selected['layer']})"
+        else:
+            selected_text = "No tile images found."
+        self.screen.blit(
+            self.small_font.render(selected_text, True, "#e5d2a3"),
+            (self.sidebar_x + 16, 408),
+        )
+        self.screen.blit(
+            self.small_font.render(self.status, True, "#d0c8b7"),
+            (self.sidebar_x + 16, 428),
+        )
+
+        self.draw_button(self.export_button, "EXPORT WORLD (Ctrl+S)")
+        self.draw_button(self.load_button, "LOAD EXPORTED WORLD (L)")
+        self.draw_button(self.clear_button, "NEW EMPTY WORLD (N)")
+
+    def draw_button(self, rectangle, label):
+        pygame.draw.rect(self.screen, "#393531", rectangle)
+        pygame.draw.rect(self.screen, "#8f7955", rectangle, width=1)
+        text = self.font.render(label, True, "#eee5d2")
+        self.screen.blit(text, text.get_rect(center=rectangle.center))
+
+    def draw(self):
+        self.draw_map()
+        self.draw_palette()
+        pygame.display.flip()
+
+    def run(self):
+        running = True
+        try:
+            while running:
+                self.clock.tick(60)
+                for event in pygame.event.get():
+                    running = self.handle_event(event) and running
+                self.draw()
+        except KeyboardInterrupt:
+            pass
+        finally:
+            pygame.quit()
+
+
+def main():
+    WorldEditor().run()
+
+
+if __name__ == "__main__":
+    main()

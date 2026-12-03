@@ -1,0 +1,4068 @@
+{
+  "format": "diablo-remake-world",
+  "version": 1,
+  "width": 24,
+  "height": 14,
+  "tiles": [
+    [
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      }
+    ],
+    [
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1120,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1120,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      }
+    ],
+    [
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      }
+    ],
+    [
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1280,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            800,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      }
+    ],
+    [
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            800,
+            240,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1280,
+            320,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      }
+    ],
+    [
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            800,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      }
+    ],
+    [
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      }
+    ],
+    [
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            960,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      }
+    ],
+    [
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1280,
+            320,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1280,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      }
+    ],
+    [
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1280,
+            240,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            960,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            800,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      }
+    ],
+    [
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            800,
+            480,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      }
+    ],
+    [
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1280,
+            320,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            800,
+            480,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      }
+    ],
+    [
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1120,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1120,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      }
+    ],
+    [
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1120,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            1440,
+            400,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      },
+      {
+        "ground": {
+          "asset": "assets/tiles/outdoor.png",
+          "rect": [
+            800,
+            480,
+            160,
+            80
+          ]
+        },
+        "overlay": null
+      }
+    ]
+  ]
+}
