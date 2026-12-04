@@ -40,6 +40,7 @@ class Player:
         self.animation.start_walking(delta_x, delta_y)
 
     def update(self, delta_seconds, continue_walking=False):
+        self.animation.update(delta_seconds)
         if self.move_target is None:
             return
 
@@ -71,6 +72,9 @@ class Player:
             self.move_target = None
             if not continue_walking:
                 self.animation.stop()
+
+    def attack(self, delta_x, delta_y):
+        self.animation.start_attack(delta_x, delta_y)
 
     def draw(self, screen, ground_position):
         self.animation.draw(

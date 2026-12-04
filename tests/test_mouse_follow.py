@@ -4,6 +4,7 @@ from unittest.mock import Mock, call
 import pygame
 
 from main import GridGame
+from world_editor.world_data import new_world
 
 
 class MouseFollowTests(unittest.TestCase):
@@ -11,6 +12,8 @@ class MouseFollowTests(unittest.TestCase):
         self.game = GridGame.__new__(GridGame)
         self.game.mouse_move_held = False
         self.game.mouse_destination = None
+        self.game.attack_target = None
+        self.game.world = new_world()
         self.game.move_player_to = Mock()
 
     def test_drag_retargets_only_when_the_hovered_tile_changes(self):

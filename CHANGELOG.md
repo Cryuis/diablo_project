@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented here.
 
+## [Unreleased]
+
+### Added
+
+- Tree and practice-dummy placement in the world editor, with collision in gameplay.
+- Search for tiles and objects in the world editor palette.
+- Practice-dummy idle and hit animations, health feedback, and basic melee combat.
+- Warrior attack animation using 16 frames across 8 directions from the sprite sheet.
+
+### Changed
+
+- Player movement now follows the cursor while clicking and supports smooth, grid-aligned diagonal movement.
+- Removed the grid overlay from gameplay while retaining editor grid guides.
+- Updated the README with current controls and a screenshot.
+
 ## [0.1.0] - December 4, 2026
 
 ### Added
@@ -30,6 +45,3 @@ All notable changes to this project will be documented here.
 - Expandable world grid.
 - Dynamic grid dimensions.
 - Camera scrolling and zoom.
-- Player movement and animations.
-- Environmental object placement.
-- Diablo-style mouse movement.

@@ -10,6 +10,10 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from obj.pr_dummy.pr_dummy import (
+    PRACTICE_DUMMY_ASSET,
+    PracticeDummy,
+)
 from obj.tree.tree import TREE_ASSET, Tree
 from world_editor.world_data import (
     GRID_HEIGHT,
@@ -55,13 +59,22 @@ class WorldEditor:
         self.small_font = pygame.font.SysFont("arial", 12)
 
         self.sidebar_x = MAP_WIDTH
-        self.palette_area = pygame.Rect(self.sidebar_x + 16, 104, 288, 294)
+        self.palette_search_rect = pygame.Rect(
+            self.sidebar_x + 16,
+            104,
+            288,
+            24,
+        )
+        self.palette_search = ""
+        self.search_focused = False
+        self.palette_area = pygame.Rect(self.sidebar_x + 16, 134, 288, 264)
         self.export_button = pygame.Rect(self.sidebar_x + 16, 456, 288, 36)
         self.load_button = pygame.Rect(self.sidebar_x + 16, 500, 288, 36)
         self.clear_button = pygame.Rect(self.sidebar_x + 16, 544, 288, 36)
         self.palette_scroll = 0
         self.tile_images = {}
         self.tree = Tree()
+        self.practice_dummy = PracticeDummy()
         self.palette = self.load_palette()
         self.selected_index = next(
             (
@@ -83,7 +96,13 @@ class WorldEditor:
                 "name": "Tree (blocks)",
                 "layer": "tree",
                 "image": self.tree.preview_image,
-            }
+            },
+            {
+                "asset": PRACTICE_DUMMY_ASSET,
+                "name": "Practice dummy",
+                "layer": "practice_dummy",
+                "image": self.practice_dummy.preview_image,
+            },
         ]
         for asset_path in sorted(tile_directory.rglob("*.png")):
             if asset_path.stat().st_size > 2_000_000:
@@ -186,9 +205,31 @@ class WorldEditor:
         )
 
     def max_palette_scroll(self):
-        rows = (len(self.palette) + PALETTE_COLUMNS - 1) // PALETTE_COLUMNS
+        palette_indices = self.filtered_palette_indices()
+        rows = (len(palette_indices) + PALETTE_COLUMNS - 1) // PALETTE_COLUMNS
         content_height = rows * (PALETTE_CELL_HEIGHT + PALETTE_GAP)
         return max(0, content_height - self.palette_area.height)
+
+    def filtered_palette_indices(self):
+        query = self.palette_search.strip().casefold()
+        if not query:
+            return list(range(len(self.palette)))
+        matches = []
+        for index, item in enumerate(self.palette):
+            searchable_text = (
+                f"{item['name']} {item['layer']} {item['asset']}".casefold()
+            )
+            if query in searchable_text:
+                matches.append(index)
+        return matches
+
+    def palette_index_at(self, position):
+        for display_index, palette_index in enumerate(
+            self.filtered_palette_indices()
+        ):
+            if self.palette_rect(display_index).collidepoint(position):
+                return palette_index
+        return None
 
     def paint_tile(self, location):
         if location is None or self.selected_index is None:
@@ -196,8 +237,9 @@ class WorldEditor:
         grid_x, grid_y = location
         selected = self.palette[self.selected_index]
         tile = self.world["tiles"][grid_y][grid_x]
-        if selected["layer"] == "tree":
-            tile["tree"] = True
+        if selected["layer"] in ("tree", "practice_dummy"):
+            tile["tree"] = selected["layer"] == "tree"
+            tile["practice_dummy"] = selected["layer"] == "practice_dummy"
         else:
             tile[selected["layer"]] = selected["asset"]
 
@@ -209,6 +251,7 @@ class WorldEditor:
             "ground": None,
             "overlay": None,
             "tree": False,
+            "practice_dummy": False,
         }
 
     def export_world(self):
@@ -232,9 +275,20 @@ class WorldEditor:
             return False
         if event.type == pygame.KEYDOWN:
             if event.key == pygame.K_ESCAPE:
-                return False
-            if event.key == pygame.K_s and event.mod & pygame.KMOD_CTRL:
+                if self.search_focused:
+                    self.search_focused = False
+                else:
+                    return False
+            elif event.key == pygame.K_s and event.mod & pygame.KMOD_CTRL:
                 self.export_world()
+            elif self.search_focused:
+                if event.key == pygame.K_BACKSPACE:
+                    self.palette_search = self.palette_search[:-1]
+                elif event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+                    self.search_focused = False
+                elif event.unicode and event.unicode.isprintable():
+                    self.palette_search += event.unicode
+                self.palette_scroll = 0
             elif event.key == pygame.K_l:
                 self.load_exported_world()
             elif event.key == pygame.K_n:
@@ -252,21 +306,28 @@ class WorldEditor:
                 )
         elif event.type == pygame.MOUSEBUTTONDOWN:
             if event.button == 1:
-                if self.export_button.collidepoint(event.pos):
+                if self.palette_search_rect.collidepoint(event.pos):
+                    self.search_focused = True
+                elif self.export_button.collidepoint(event.pos):
+                    self.search_focused = False
                     self.export_world()
                 elif self.load_button.collidepoint(event.pos):
+                    self.search_focused = False
                     self.load_exported_world()
                 elif self.clear_button.collidepoint(event.pos):
+                    self.search_focused = False
                     self.world = new_world()
                     self.status = "Started a new empty world."
                 elif self.palette_area.collidepoint(event.pos):
-                    for index in range(len(self.palette)):
-                        if self.palette_rect(index).collidepoint(event.pos):
-                            self.selected_index = index
-                            break
+                    self.search_focused = False
+                    index = self.palette_index_at(event.pos)
+                    if index is not None:
+                        self.selected_index = index
                 else:
+                    self.search_focused = False
                     self.paint_tile(self.pick_tile(*event.pos))
             elif event.button == 3:
+                self.search_focused = False
                 self.erase_tile(self.pick_tile(*event.pos))
         elif event.type == pygame.MOUSEMOTION:
             self.hover_tile = self.pick_tile(*event.pos)
@@ -312,8 +373,14 @@ class WorldEditor:
                 grid_x = depth - grid_y
                 if not self.is_inside_grid(grid_x, grid_y):
                     continue
-                if self.world["tiles"][grid_y][grid_x]["tree"]:
+                tile = self.world["tiles"][grid_y][grid_x]
+                if tile["tree"]:
                     self.tree.draw(self.screen, self.tile_center(grid_x, grid_y))
+                if tile["practice_dummy"]:
+                    self.practice_dummy.draw(
+                        self.screen,
+                        self.tile_center(grid_x, grid_y),
+                    )
 
     def draw_palette(self):
         self.screen.fill("#211f20", (self.sidebar_x, 0, SIDEBAR_WIDTH, WINDOW_HEIGHT))
@@ -341,21 +408,49 @@ class WorldEditor:
             (self.sidebar_x + 16, 70),
         )
         self.screen.blit(
-            self.small_font.render("Scroll palette to browse outdoor.png", True, "#a9a092"),
+            self.small_font.render(
+                "Search items or scroll to browse the palette",
+                True,
+                "#a9a092",
+            ),
             (self.sidebar_x + 16, 88),
         )
 
+        pygame.draw.rect(self.screen, "#111012", self.palette_search_rect)
+        pygame.draw.rect(
+            self.screen,
+            "#c4a66e" if self.search_focused else "#514b45",
+            self.palette_search_rect,
+            width=1,
+        )
+        search_text = (
+            self.palette_search
+            if self.palette_search
+            else "Search tiles and objects..."
+        )
+        search_color = "#eee5d2" if self.palette_search else "#8c8579"
+        search_surface = self.small_font.render(search_text, True, search_color)
+        old_clip = self.screen.get_clip()
+        self.screen.set_clip(self.palette_search_rect.inflate(-12, -2))
+        self.screen.blit(
+            search_surface,
+            (self.palette_search_rect.x + 7, self.palette_search_rect.y + 6),
+        )
+        self.screen.set_clip(old_clip)
+
         pygame.draw.rect(self.screen, "#111012", self.palette_area)
+        visible_indices = self.filtered_palette_indices()
         old_clip = self.screen.get_clip()
         self.screen.set_clip(self.palette_area)
-        for index, tile in enumerate(self.palette):
-            rectangle = self.palette_rect(index)
+        for display_index, palette_index in enumerate(visible_indices):
+            tile = self.palette[palette_index]
+            rectangle = self.palette_rect(display_index)
             if (
                 rectangle.bottom < self.palette_area.top
                 or rectangle.top > self.palette_area.bottom
             ):
                 continue
-            selected = index == self.selected_index
+            selected = palette_index == self.selected_index
             pygame.draw.rect(
                 self.screen,
                 "#393531" if selected else "#292726",
@@ -380,11 +475,24 @@ class WorldEditor:
                     center=(rectangle.centerx, rectangle.bottom - 11)
                 ),
             )
+        if not visible_indices:
+            no_matches = self.small_font.render(
+                "No matching items",
+                True,
+                "#a9a092",
+            )
+            self.screen.blit(
+                no_matches,
+                no_matches.get_rect(center=self.palette_area.center),
+            )
         self.screen.set_clip(old_clip)
 
         if self.selected_index is not None:
             selected = self.palette[self.selected_index]
-            selected_text = f"Selected: {selected['name']} ({selected['layer']})"
+            selected_text = (
+                f"Selected: {selected['name']} "
+                f"({selected['layer'].replace('_', ' ')})"
+            )
         else:
             selected_text = "No tile images found."
         self.screen.blit(
@@ -415,7 +523,8 @@ class WorldEditor:
         running = True
         try:
             while running:
-                self.clock.tick(60)
+                delta_seconds = min(self.clock.tick(60) / 1000.0, 0.05)
+                self.practice_dummy.update(delta_seconds)
                 for event in pygame.event.get():
                     running = self.handle_event(event) and running
                 self.draw()

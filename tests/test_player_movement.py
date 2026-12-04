@@ -10,10 +10,17 @@ class AnimationStub:
         self.distance_moved = 0.0
         self.directions = []
         self.stop_count = 0
+        self.attacks = []
 
     def start_walking(self, delta_x, delta_y):
         self.start_count += 1
         self.directions.append((delta_x, delta_y))
+
+    def start_attack(self, delta_x, delta_y):
+        self.attacks.append((delta_x, delta_y))
+
+    def update(self, delta_seconds):
+        pass
 
     def advance(self, distance):
         self.distance_moved += distance
@@ -53,6 +60,14 @@ class PlayerMovementTests(unittest.TestCase):
         player.update(player.move_duration)
         self.assertEqual(animation.stop_count, 1)
         self.assertGreater(animation.distance_moved, 0)
+
+    def test_attack_starts_the_player_attack_animation(self):
+        animation = AnimationStub()
+        player = self.create_player(animation)
+
+        player.attack(1, -1)
+
+        self.assertEqual([(1, -1)], animation.attacks)
 
 
 if __name__ == "__main__":
