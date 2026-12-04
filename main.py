@@ -1,8 +1,11 @@
 """A small isometric grid prototype with Diablo-style click-to-move controls."""
 
+from collections import deque
+
 import pygame
 
 from obj.player.player import Player
+from obj.tree.tree import Tree
 from world_editor.world_data import (
     GRID_HEIGHT,
     GRID_WIDTH,
@@ -36,19 +39,26 @@ class GridGame:
         pygame.init()
         self.screen = pygame.display.set_mode((WINDOW_WIDTH, WINDOW_HEIGHT))
         pygame.display.set_caption(
-            "Warrior walk test | Left-click: move | WASD / arrows: step"
+            "Warrior walk test | Hold left-click: follow cursor | "
+            "WASD / arrows: step"
         )
         self.clock = pygame.time.Clock()
 
         self.world = load_world()
         self.tile_images = {}
+        self.tree = Tree()
+        spawn_x, spawn_y = self.find_open_spawn()
         self.player = Player(
-            GRID_WIDTH // 2,
-            GRID_HEIGHT // 2,
+            spawn_x,
+            spawn_y,
             TILE_WIDTH,
             TILE_HEIGHT,
         )
+        self.move_path = []
         self.hover_tile = None
+        self.mouse_move_held = False
+        self.mouse_destination = None
+        self.held_movement_keys = set()
 
     def get_tile_image(self, asset_path):
         cache_key = tile_reference_key(asset_path)
@@ -89,7 +99,117 @@ class GridGame:
         target_x, target_y = destination
         if not self.is_inside_grid(target_x, target_y):
             return
-        self.player.move_to(destination)
+        start = (round(self.player.x), round(self.player.y))
+        path = self.find_path(start, destination)
+        if path is None:
+            return
+        self.move_path = path
+        if self.move_path:
+            self.player.move_to(self.move_path.pop(0))
+        else:
+            self.player.move_to(destination)
+
+    def update_mouse_move(self, destination):
+        if (
+            not self.mouse_move_held
+            or destination is None
+            or destination == self.mouse_destination
+        ):
+            return
+        self.mouse_destination = destination
+        self.move_player_to(destination)
+
+    def is_blocked(self, grid_x, grid_y):
+        return self.world["tiles"][grid_y][grid_x]["tree"]
+
+    def find_open_spawn(self):
+        center = (GRID_WIDTH // 2, GRID_HEIGHT // 2)
+        candidates = sorted(
+            (
+                (grid_x, grid_y)
+                for grid_y in range(GRID_HEIGHT)
+                for grid_x in range(GRID_WIDTH)
+            ),
+            key=lambda point: (
+                abs(point[0] - center[0]) + abs(point[1] - center[1])
+            ),
+        )
+        for grid_x, grid_y in candidates:
+            if not self.is_blocked(grid_x, grid_y):
+                return grid_x, grid_y
+        raise ValueError("The world has no open tile for the player to spawn on.")
+
+    def find_path(self, start, destination):
+        if (
+            not self.is_inside_grid(*destination)
+            or self.is_blocked(*destination)
+            or self.is_blocked(*start)
+        ):
+            return None
+
+        frontier = deque([start])
+        previous = {start: None}
+        directions = (
+            (1, 0),
+            (-1, 0),
+            (0, 1),
+            (0, -1),
+            (1, 1),
+            (1, -1),
+            (-1, 1),
+            (-1, -1),
+        )
+        while frontier:
+            current = frontier.popleft()
+            if current == destination:
+                break
+            for direction_x, direction_y in directions:
+                neighbor = (
+                    current[0] + direction_x,
+                    current[1] + direction_y,
+                )
+                if (
+                    not self.is_inside_grid(*neighbor)
+                    or neighbor in previous
+                    or self.is_blocked(*neighbor)
+                ):
+                    continue
+                if direction_x and direction_y and (
+                    self.is_blocked(
+                        current[0] + direction_x,
+                        current[1],
+                    )
+                    or self.is_blocked(
+                        current[0],
+                        current[1] + direction_y,
+                    )
+                ):
+                    continue
+                previous[neighbor] = current
+                frontier.append(neighbor)
+
+        if destination not in previous:
+            return None
+
+        path = []
+        current = destination
+        while current != start:
+            path.append(current)
+            current = previous[current]
+        path.reverse()
+        return path
+
+    def pressed_direction(self):
+        direction_x = sum(
+            KEY_DIRECTIONS[key][0] for key in self.held_movement_keys
+        )
+        direction_y = sum(
+            KEY_DIRECTIONS[key][1] for key in self.held_movement_keys
+        )
+        return (
+            max(-1, min(1, direction_x)),
+            max(-1, min(1, direction_y)),
+        )
 
     def handle_event(self, event):
         if event.type == pygame.QUIT:
@@ -97,21 +217,40 @@ class GridGame:
         if event.type == pygame.KEYDOWN:
             if event.key == pygame.K_ESCAPE:
                 return False
-            direction = KEY_DIRECTIONS.get(event.key)
-            if direction is not None:
-                self.move_player_to(
-                    (
-                        round(self.player.x) + direction[0],
-                        round(self.player.y) + direction[1],
+            if event.key in KEY_DIRECTIONS:
+                self.held_movement_keys.add(event.key)
+                direction = self.pressed_direction()
+                if direction != (0, 0):
+                    self.move_player_to(
+                        (
+                            round(self.player.x) + direction[0],
+                            round(self.player.y) + direction[1],
+                        )
                     )
-                )
+        elif event.type == pygame.KEYUP:
+            self.held_movement_keys.discard(event.key)
+        elif event.type == pygame.WINDOWFOCUSLOST:
+            self.held_movement_keys.clear()
+            self.mouse_move_held = False
+            self.mouse_destination = None
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-            self.move_player_to(self.pick_tile(*event.pos))
+            self.mouse_move_held = True
+            self.mouse_destination = None
+            self.update_mouse_move(self.pick_tile(*event.pos))
+        elif event.type == pygame.MOUSEBUTTONUP and event.button == 1:
+            self.mouse_move_held = False
+            self.mouse_destination = None
         return True
 
     def update(self, delta_seconds):
         self.hover_tile = self.pick_tile(*pygame.mouse.get_pos())
-        self.player.update(delta_seconds)
+        self.update_mouse_move(self.hover_tile)
+        self.player.update(
+            delta_seconds,
+            continue_walking=bool(self.move_path),
+        )
+        if self.player.move_target is None and self.move_path:
+            self.player.move_to(self.move_path.pop(0))
 
     def draw_grid(self):
         self.screen.fill("#111012")
@@ -142,7 +281,6 @@ class GridGame:
                         overlay,
                         overlay.get_rect(center=(center_x, center_y)),
                     )
-                pygame.draw.polygon(self.screen, "#514b45", points, width=1)
 
         if self.hover_tile is not None:
             center_x, center_y = self.tile_center(*self.hover_tile)
@@ -154,10 +292,31 @@ class GridGame:
             ]
             pygame.draw.polygon(self.screen, "#c4a66e", points, width=2)
 
-        self.player.draw(
-            self.screen,
-            self.tile_center(self.player.x, self.player.y),
+        drawables = []
+        for grid_y, row in enumerate(self.world["tiles"]):
+            for grid_x, tile in enumerate(row):
+                if tile["tree"]:
+                    drawables.append(
+                        (
+                            grid_x + grid_y,
+                            grid_x,
+                            "tree",
+                            self.tile_center(grid_x, grid_y),
+                        )
+                    )
+        drawables.append(
+            (
+                self.player.x + self.player.y,
+                self.player.x,
+                "player",
+                self.tile_center(self.player.x, self.player.y),
+            )
         )
+        for _, _, drawable_type, ground_position in sorted(drawables):
+            if drawable_type == "tree":
+                self.tree.draw(self.screen, ground_position)
+            else:
+                self.player.draw(self.screen, ground_position)
         pygame.display.flip()
 
     def run(self):

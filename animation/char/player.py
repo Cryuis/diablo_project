@@ -63,11 +63,13 @@ class PlayerAnimation:
 
     def start_walking(self, dx, dy):
         self.facing = self.direction_for_delta(dx, dy)
-        self.animation_distance = 0.0
-        self.animation_frame = 0
+        frame_distance = WALK_CYCLE_DISTANCE / WALK_FRAME_COUNT
+        self.animation_frame = int(self.animation_distance / frame_distance)
 
     def advance(self, distance):
-        self.animation_distance += distance
+        self.animation_distance = (
+            self.animation_distance + distance
+        ) % WALK_CYCLE_DISTANCE
         frame_distance = WALK_CYCLE_DISTANCE / WALK_FRAME_COUNT
         self.animation_frame = int(self.animation_distance / frame_distance) % (
             WALK_FRAME_COUNT
@@ -75,6 +77,7 @@ class PlayerAnimation:
 
     def stop(self):
         self.animation_frame = 0
+        self.animation_distance = 0.0
 
     def draw(self, screen, ground_position, walking):
         center = (round(ground_position[0]), round(ground_position[1]))

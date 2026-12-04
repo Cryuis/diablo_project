@@ -5,7 +5,7 @@ import math
 from animation.char.player import PlayerAnimation
 
 
-WALK_SPEED = 110.0
+WALK_SPEED = 90.0
 
 
 class Player:
@@ -39,7 +39,7 @@ class Player:
         self.move_duration = distance / WALK_SPEED
         self.animation.start_walking(delta_x, delta_y)
 
-    def update(self, delta_seconds):
+    def update(self, delta_seconds, continue_walking=False):
         if self.move_target is None:
             return
 
@@ -50,12 +50,13 @@ class Player:
             self.move_duration,
         )
         progress = self.move_elapsed / self.move_duration
+        eased_progress = progress * progress * (3 - 2 * progress)
         self.x = self.move_start[0] + (
             self.move_target[0] - self.move_start[0]
-        ) * progress
+        ) * eased_progress
         self.y = self.move_start[1] + (
             self.move_target[1] - self.move_start[1]
-        ) * progress
+        ) * eased_progress
         current_screen_x = (self.x - self.y) * self.half_tile_width
         current_screen_y = (self.x + self.y) * self.half_tile_height
         self.animation.advance(
@@ -68,7 +69,8 @@ class Player:
         if progress >= 1:
             self.x, self.y = self.move_target
             self.move_target = None
-            self.animation.stop()
+            if not continue_walking:
+                self.animation.stop()
 
     def draw(self, screen, ground_position):
         self.animation.draw(

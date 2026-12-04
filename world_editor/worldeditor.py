@@ -10,6 +10,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from obj.tree.tree import TREE_ASSET, Tree
 from world_editor.world_data import (
     GRID_HEIGHT,
     GRID_WIDTH,
@@ -60,15 +61,30 @@ class WorldEditor:
         self.clear_button = pygame.Rect(self.sidebar_x + 16, 544, 288, 36)
         self.palette_scroll = 0
         self.tile_images = {}
+        self.tree = Tree()
         self.palette = self.load_palette()
-        self.selected_index = 0 if self.palette else None
+        self.selected_index = next(
+            (
+                index
+                for index, item in enumerate(self.palette)
+                if item["layer"] == "ground"
+            ),
+            None,
+        )
         self.world = load_world()
         self.hover_tile = None
         self.status = f"Export writes {WORLD_PATH.name}; main.py loads it on startup."
 
     def load_palette(self):
         tile_directory = DATA_ROOT / "assets" / "tiles"
-        palette = []
+        palette = [
+            {
+                "asset": TREE_ASSET,
+                "name": "Tree (blocks)",
+                "layer": "tree",
+                "image": self.tree.preview_image,
+            }
+        ]
         for asset_path in sorted(tile_directory.rglob("*.png")):
             if asset_path.stat().st_size > 2_000_000:
                 continue
@@ -179,7 +195,11 @@ class WorldEditor:
             return
         grid_x, grid_y = location
         selected = self.palette[self.selected_index]
-        self.world["tiles"][grid_y][grid_x][selected["layer"]] = selected["asset"]
+        tile = self.world["tiles"][grid_y][grid_x]
+        if selected["layer"] == "tree":
+            tile["tree"] = True
+        else:
+            tile[selected["layer"]] = selected["asset"]
 
     def erase_tile(self, location):
         if location is None:
@@ -188,6 +208,7 @@ class WorldEditor:
         self.world["tiles"][grid_y][grid_x] = {
             "ground": None,
             "overlay": None,
+            "tree": False,
         }
 
     def export_world(self):
@@ -286,6 +307,14 @@ class WorldEditor:
             ]
             pygame.draw.polygon(self.screen, "#c4a66e", points, width=2)
 
+        for depth in range(GRID_WIDTH + GRID_HEIGHT - 1):
+            for grid_y in range(GRID_HEIGHT):
+                grid_x = depth - grid_y
+                if not self.is_inside_grid(grid_x, grid_y):
+                    continue
+                if self.world["tiles"][grid_y][grid_x]["tree"]:
+                    self.tree.draw(self.screen, self.tile_center(grid_x, grid_y))
+
     def draw_palette(self):
         self.screen.fill("#211f20", (self.sidebar_x, 0, SIDEBAR_WIDTH, WINDOW_HEIGHT))
         pygame.draw.line(
@@ -304,7 +333,11 @@ class WorldEditor:
             (self.sidebar_x + 16, 52),
         )
         self.screen.blit(
-            self.small_font.render("Right-click: erase | Ctrl+S: export", True, "#d0c8b7"),
+            self.small_font.render(
+                "Right-click: erase | Ctrl+S: export",
+                True,
+                "#d0c8b7",
+            ),
             (self.sidebar_x + 16, 70),
         )
         self.screen.blit(

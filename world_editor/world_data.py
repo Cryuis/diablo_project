@@ -34,7 +34,7 @@ def new_world():
         "height": GRID_HEIGHT,
         "tiles": [
             [
-                {"ground": None, "overlay": None}
+                {"ground": None, "overlay": None, "tree": False}
                 for _ in range(GRID_WIDTH)
             ]
             for _ in range(GRID_HEIGHT)
@@ -157,6 +157,10 @@ def validate_world(world):
         for cell in row:
             if not isinstance(cell, dict):
                 raise ValueError("Each tile must contain ground and overlay data.")
+            if "tree" not in cell:
+                cell["tree"] = False
+            elif type(cell["tree"]) is not bool:
+                raise ValueError("Each tile's tree value must be a boolean.")
             for layer in ("ground", "overlay"):
                 tile_reference = cell.get(layer)
                 if tile_reference is not None:
