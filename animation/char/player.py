@@ -1,4 +1,4 @@
-"""Warrior sprite loading, facing, and animation rendering."""
+"""Diablo 1 warrior sprite loading, 8-way facing, and animation rendering."""
 
 import math
 from pathlib import Path
@@ -6,24 +6,27 @@ from pathlib import Path
 import pygame
 
 
-SPRITE_WIDTH = 56
-SPRITE_HEIGHT = 64
-SPRITE_SCALE = 1.25
-WALK_FRAME_COUNT = 8
-WALK_CYCLE_DISTANCE = 56.0
-ATTACK_DIRECTION_COUNT = 8
-ATTACK_FRAME_COUNT = 16
-ATTACK_FRAME_WIDTH = 72
-ATTACK_FRAME_HEIGHT = 80
-ATTACK_FRAME_RATE = 30
-ATTACK_DURATION = ATTACK_FRAME_COUNT / ATTACK_FRAME_RATE
+WARRIOR_SHEET_ASSET = "assets/char/warrior.png"
+BACKGROUND_COLOR = (255, 255, 255)
 
-SPRITE_ROW_BY_FACING = {
-    "front": 0,
-    "left": 1,
-    "back": 2,
-    "right": 3,
-}
+DIRECTION_COUNT = 8
+DIRECTION_NAMES = ("s", "sw", "w", "nw", "n", "ne", "e", "se")
+
+# Block coordinates in assets/char/warrior.png:
+# (x, y, cell_width, cell_height, row_step, frame_count, anchor_x, anchor_y)
+IDLE_SPEC = (0, 1045, 96, 96, 97, 10, 48, 84)
+WALK_SPEC = (2882, 1045, 96, 96, 97, 8, 48, 84)
+ATTACK_SPEC = (0, 7, 128, 128, 129, 16, 64, 116)
+
+SPRITE_SCALE = 1.0
+IDLE_FRAME_COUNT = IDLE_SPEC[5]
+IDLE_FRAME_RATE = 10
+WALK_FRAME_COUNT = WALK_SPEC[5]
+WALK_CYCLE_DISTANCE = 52.0
+ATTACK_DIRECTION_COUNT = DIRECTION_COUNT
+ATTACK_FRAME_COUNT = ATTACK_SPEC[5]
+ATTACK_FRAME_RATE = 28
+ATTACK_DURATION = ATTACK_FRAME_COUNT / ATTACK_FRAME_RATE
 
 
 class PlayerAnimation:
@@ -31,95 +34,99 @@ class PlayerAnimation:
         self.half_tile_width = tile_width // 2
         self.half_tile_height = tile_height // 2
 
-        assets_path = (
-            Path(__file__).resolve().parents[2]
-            / "assets"
-            / "char"
-            / "generated"
-        )
-        self.sprite_sheet = pygame.image.load(
-            str(assets_path / "warrior_walk.png")
-        ).convert_alpha()
-        self.walk_sprites = {
-            direction: [
-                self.crop_sprite(frame_index, row_index)
-                for frame_index in range(WALK_FRAME_COUNT)
-            ]
-            for direction, row_index in SPRITE_ROW_BY_FACING.items()
-        }
-        attack_sheet_path = assets_path / "warrior_attack.png"
-        self.attack_sprite_sheet = pygame.image.load(
-            str(attack_sheet_path)
-        ).convert_alpha()
-        self.attack_sprites = [
-            [
-                self.crop_attack_sprite(frame_index, direction_index)
-                for frame_index in range(ATTACK_FRAME_COUNT)
-            ]
-            for direction_index in range(ATTACK_DIRECTION_COUNT)
-        ]
+        sheet_path = Path(__file__).resolve().parents[2] / WARRIOR_SHEET_ASSET
+        sheet = pygame.image.load(str(sheet_path))
+        if pygame.display.get_surface() is not None:
+            sheet = sheet.convert()
+        self.sprite_sheet = sheet
 
-        self.facing = "front"
+        self.idle_sprites, self.idle_anchor = self._load_block(IDLE_SPEC)
+        self.walk_sprites, self.walk_anchor = self._load_block(WALK_SPEC)
+        self.attack_sprites, self.attack_anchor = self._load_block(ATTACK_SPEC)
+
+        self.direction_row = 0
+        self.facing = DIRECTION_NAMES[self.direction_row]
+        self.idle_elapsed = 0.0
+        self.idle_frame = 0
         self.animation_distance = 0.0
         self.animation_frame = 0
         self.attack_remaining = 0.0
         self.attack_frame = None
         self.attack_direction_row = 0
 
-    def crop_sprite(self, frame_index, row_index):
-        rectangle = pygame.Rect(
-            frame_index * SPRITE_WIDTH,
-            row_index * SPRITE_HEIGHT,
-            SPRITE_WIDTH,
-            SPRITE_HEIGHT,
-        )
-        sprite = self.sprite_sheet.subsurface(rectangle).copy()
-        return pygame.transform.scale_by(sprite, SPRITE_SCALE)
+    def _load_block(self, spec):
+        origin_x, origin_y, cell_w, cell_h, row_step, frame_count, anchor_x, anchor_y = spec
+        rows = [
+            [
+                self._crop_cell(
+                    origin_x + frame_index * cell_w,
+                    origin_y + direction_index * row_step,
+                    cell_w,
+                    cell_h,
+                )
+                for frame_index in range(frame_count)
+            ]
+            for direction_index in range(DIRECTION_COUNT)
+        ]
+        anchor = (round(anchor_x * SPRITE_SCALE), round(anchor_y * SPRITE_SCALE))
+        return rows, anchor
 
-    def crop_attack_sprite(self, frame_index, direction_index):
-        rectangle = pygame.Rect(
-            frame_index * ATTACK_FRAME_WIDTH,
-            direction_index * ATTACK_FRAME_HEIGHT,
-            ATTACK_FRAME_WIDTH,
-            ATTACK_FRAME_HEIGHT,
-        )
-        return self.attack_sprite_sheet.subsurface(rectangle).copy()
+    def _crop_cell(self, x, y, width, height):
+        source = self.sprite_sheet.subsurface((x, y, width, height)).copy()
+        source.set_colorkey(BACKGROUND_COLOR)
+        sprite = pygame.Surface((width, height), pygame.SRCALPHA)
+        sprite.blit(source, (0, 0))
+        if SPRITE_SCALE != 1.0:
+            sprite = pygame.transform.scale_by(sprite, SPRITE_SCALE)
+        if pygame.display.get_surface() is not None:
+            sprite = sprite.convert_alpha()
+        return sprite
 
-    def direction_for_delta(self, dx, dy):
+    def direction_row_for_delta(self, dx, dy):
         screen_dx = (dx - dy) * self.half_tile_width
         screen_dy = (dx + dy) * self.half_tile_height
-        if abs(screen_dx) > abs(screen_dy):
-            return "right" if screen_dx > 0 else "left"
-        return "front" if screen_dy > 0 else "back"
+        if screen_dx == 0 and screen_dy == 0:
+            return getattr(self, "direction_row", 0)
+        # Rows in warrior.png run clockwise from screen South:
+        # 0:S, 1:SW, 2:W, 3:NW, 4:N, 5:NE, 6:E, 7:SE.
+        angle = math.atan2(-screen_dx, screen_dy)
+        return round(angle / (math.pi / 4)) % DIRECTION_COUNT
+
+    def direction_for_delta(self, dx, dy):
+        return DIRECTION_NAMES[self.direction_row_for_delta(dx, dy)]
 
     def start_walking(self, dx, dy):
-        self.facing = self.direction_for_delta(dx, dy)
+        self.direction_row = self.direction_row_for_delta(dx, dy)
+        self.facing = DIRECTION_NAMES[self.direction_row]
         frame_distance = WALK_CYCLE_DISTANCE / WALK_FRAME_COUNT
-        self.animation_frame = int(self.animation_distance / frame_distance)
+        self.animation_frame = (
+            int(self.animation_distance / frame_distance) % WALK_FRAME_COUNT
+        )
 
     def advance(self, distance):
         self.animation_distance = (
             self.animation_distance + distance
         ) % WALK_CYCLE_DISTANCE
         frame_distance = WALK_CYCLE_DISTANCE / WALK_FRAME_COUNT
-        self.animation_frame = int(self.animation_distance / frame_distance) % (
-            WALK_FRAME_COUNT
+        self.animation_frame = (
+            int(self.animation_distance / frame_distance) % WALK_FRAME_COUNT
         )
 
     def stop(self):
         self.animation_frame = 0
         self.animation_distance = 0.0
+        self.idle_elapsed = 0.0
+        self.idle_frame = 0
 
     def start_attack(self, dx, dy):
-        screen_dx = (dx - dy) * self.half_tile_width
-        screen_dy = (dx + dy) * self.half_tile_height
-        angle = math.atan2(screen_dx, screen_dy)
-        self.attack_direction_row = round(angle / (math.pi / 4)) % (
-            ATTACK_DIRECTION_COUNT
-        )
-        self.facing = self.direction_for_delta(dx, dy)
+        row = self.direction_row_for_delta(dx, dy)
+        self.direction_row = row
+        self.attack_direction_row = row
+        self.facing = DIRECTION_NAMES[row]
         self.attack_remaining = ATTACK_DURATION
         self.attack_frame = 0
+        self.idle_elapsed = 0.0
+        self.idle_frame = 0
 
     def update(self, delta_seconds):
         self.attack_remaining = max(
@@ -129,24 +136,34 @@ class PlayerAnimation:
         if self.attack_remaining:
             elapsed = ATTACK_DURATION - self.attack_remaining
             self.attack_frame = min(
-                int(elapsed * ATTACK_FRAME_RATE),
+                int(elapsed * ATTACK_FRAME_RATE + 1e-9),
                 ATTACK_FRAME_COUNT - 1,
             )
         else:
             self.attack_frame = None
+            idle_duration = 1.0 / IDLE_FRAME_RATE
+            idle_elapsed = getattr(self, "idle_elapsed", 0.0) + delta_seconds
+            idle_frame = getattr(self, "idle_frame", 0)
+            while idle_elapsed >= idle_duration:
+                idle_elapsed -= idle_duration
+                idle_frame = (idle_frame + 1) % IDLE_FRAME_COUNT
+            self.idle_elapsed = idle_elapsed
+            self.idle_frame = idle_frame
 
     def draw(self, screen, ground_position, walking):
-        center = (round(ground_position[0]), round(ground_position[1]))
-        pygame.draw.ellipse(
-            screen,
-            "#09090a",
-            (center[0] - 10, center[1] - 4, 20, 6),
-        )
+        center_x = round(ground_position[0])
+        center_y = round(ground_position[1])
         if self.attack_frame is not None:
             sprite = self.attack_sprites[self.attack_direction_row][
                 self.attack_frame
             ]
+            anchor_x, anchor_y = self.attack_anchor
+        elif walking:
+            sprite = self.walk_sprites[self.direction_row][
+                self.animation_frame
+            ]
+            anchor_x, anchor_y = self.walk_anchor
         else:
-            frame_index = self.animation_frame if walking else 0
-            sprite = self.walk_sprites[self.facing][frame_index]
-        screen.blit(sprite, sprite.get_rect(midbottom=center))
+            sprite = self.idle_sprites[self.direction_row][self.idle_frame]
+            anchor_x, anchor_y = self.idle_anchor
+        screen.blit(sprite, (center_x - anchor_x, center_y - anchor_y))

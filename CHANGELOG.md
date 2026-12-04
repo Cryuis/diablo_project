@@ -8,14 +8,22 @@ All notable changes to this project will be documented here.
 
 - Tree and practice-dummy placement in the world editor, with collision in gameplay.
 - Search for tiles and objects in the world editor palette.
-- Practice-dummy idle and hit animations, health feedback, and basic melee combat.
-- Warrior attack animation using 16 frames across 8 directions from the sprite sheet.
+- Practice-dummy idle, get-hit, death, and stand-up animations from `assets/char/mummy.png`, health feedback, and basic melee combat.
+- Diablo 1 warrior 8-directional idle, walk, and 16-frame attack animations loaded directly from `assets/char/warrior.png` with aligned ground anchors.
+- Shift + left-click stand-and-attack combat control toward the cursor direction.
 
 ### Changed
 
-- Player movement now follows the cursor while clicking and supports smooth, grid-aligned diagonal movement.
-- Removed the grid overlay from gameplay while retaining editor grid guides.
+- Updated player movement to Diablo 1 grid-locked constant-speed stepping with frame-remainder carryover across tile boundaries and attack movement lock.
+- Upgraded pathfinding to isometric screen-distance A* with closest-reachable-tile fallback when clicking blocked tiles or off-grid areas.
+- Continuous tile-by-tile movement while holding WASD or arrow keys without OS key-repeat delay.
+- Removed the grid overlay and placeholder attack slash line from gameplay while retaining editor grid guides.
 - Updated the README with current controls and a screenshot.
+
+### Fixed
+
+- Fixed warrior 8-way isometric facing and attack row mapping (`atan2(-screen_dx, screen_dy)`), floating-point frame truncation, double shadows, and clipped walk sprites.
+- Prevented mid-tile path re-targeting from interrupting or diagonally cutting active tile steps.
 
 ## [0.1.0] - December 4, 2026
 

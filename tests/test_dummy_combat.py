@@ -20,9 +20,10 @@ class DummyCombatTests(unittest.TestCase):
             y=player_position[1],
             move_target=None,
             move_to=Mock(),
+            attack=Mock(),
             animation=SimpleNamespace(
-                facing="front",
-                direction_for_delta=Mock(return_value="front"),
+                facing="s",
+                direction_for_delta=Mock(return_value="s"),
             ),
         )
         game.move_path = []

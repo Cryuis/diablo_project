@@ -1,6 +1,8 @@
 """A small isometric grid prototype with Diablo-style click-to-move controls."""
 
 from collections import deque
+import heapq
+import math
 
 import pygame
 
@@ -54,8 +56,8 @@ class GridGame:
         pygame.init()
         self.screen = pygame.display.set_mode((WINDOW_WIDTH, WINDOW_HEIGHT))
         pygame.display.set_caption(
-            "Warrior walk test | Hold left-click: move / attack | "
-            "WASD / arrows: step"
+            "Diablo Remake | Hold left-click: move / attack | "
+            "Shift+click: stand & attack | WASD / arrows: step"
         )
         self.clock = pygame.time.Clock()
 
@@ -100,6 +102,19 @@ class GridGame:
             (grid_x + grid_y + 1) * HALF_TILE_HEIGHT,
         )
 
+    @staticmethod
+    def screen_to_grid(screen_x, screen_y):
+        dx = (screen_x / HALF_TILE_WIDTH) - GRID_HEIGHT
+        dy = (screen_y / HALF_TILE_HEIGHT) - 1
+        return (dx + dy) / 2, (dy - dx) / 2
+
+    def nearest_tile(self, screen_x, screen_y):
+        grid_x, grid_y = self.screen_to_grid(screen_x, screen_y)
+        return (
+            max(0, min(GRID_WIDTH - 1, round(grid_x))),
+            max(0, min(GRID_HEIGHT - 1, round(grid_y))),
+        )
+
     def pick_tile(self, screen_x, screen_y):
         for depth in range(GRID_WIDTH + GRID_HEIGHT - 2, -1, -1):
             for grid_y in range(GRID_HEIGHT - 1, -1, -1):
@@ -134,21 +149,83 @@ class GridGame:
                 return grid_x, grid_y
         return None
 
+    def is_player_attacking(self):
+        return (
+            getattr(
+                getattr(self.player, "animation", None),
+                "attack_frame",
+                None,
+            )
+            is not None
+        )
+
+    def current_step_tile(self):
+        move_target = getattr(self.player, "move_target", None)
+        if move_target is not None:
+            return (round(move_target[0]), round(move_target[1]))
+        return (round(self.player.x), round(self.player.y))
+
     def move_player_to(self, destination):
         if destination is None:
             return
         target_x, target_y = destination
         if not self.is_inside_grid(target_x, target_y):
             return
-        start = (round(self.player.x), round(self.player.y))
+        start = self.current_step_tile()
+        if destination == start:
+            self.move_path = []
+            return
         path = self.find_path(start, destination)
         if path is None:
-            return
+            fallback = self.find_closest_reachable_tile(start, destination)
+            if fallback is None or fallback == start:
+                return
+            path = self.find_path(start, fallback)
+            if path is None:
+                return
         self.move_path = path
-        if self.move_path:
+        if (
+            getattr(self.player, "move_target", None) is None
+            and not self.is_player_attacking()
+            and self.move_path
+        ):
             self.player.move_to(self.move_path.pop(0))
-        else:
-            self.player.move_to(destination)
+
+    def find_closest_reachable_tile(self, start, goal):
+        if self.is_blocked(*start):
+            return None
+        frontier = deque([start])
+        visited = {start}
+        best_tile = None
+        best_distance = float("inf")
+        goal_cx, goal_cy = self.tile_center(*goal)
+        while frontier:
+            current = frontier.popleft()
+            if current != start:
+                cx, cy = self.tile_center(*current)
+                distance = math.hypot(cx - goal_cx, cy - goal_cy)
+                if distance < best_distance:
+                    best_distance = distance
+                    best_tile = current
+            for direction_x, direction_y in GRID_NEIGHBORS:
+                neighbor = (
+                    current[0] + direction_x,
+                    current[1] + direction_y,
+                )
+                if (
+                    not self.is_inside_grid(*neighbor)
+                    or neighbor in visited
+                    or self.is_blocked(*neighbor)
+                ):
+                    continue
+                if direction_x and direction_y and (
+                    self.is_blocked(current[0] + direction_x, current[1])
+                    or self.is_blocked(current[0], current[1] + direction_y)
+                ):
+                    continue
+                visited.add(neighbor)
+                frontier.append(neighbor)
+        return best_tile
 
     def update_mouse_move(self, destination):
         if (
@@ -288,12 +365,23 @@ class GridGame:
         ):
             return None
 
-        frontier = deque([start])
+        def heuristic(point):
+            dx = point[0] - destination[0]
+            dy = point[1] - destination[1]
+            return math.hypot(
+                (dx - dy) * HALF_TILE_WIDTH,
+                (dx + dy) * HALF_TILE_HEIGHT,
+            )
+
+        frontier = [(heuristic(start), 0.0, start)]
+        best_cost = {start: 0.0}
         previous = {start: None}
         while frontier:
-            current = frontier.popleft()
+            _, cost_so_far, current = heapq.heappop(frontier)
             if current == destination:
                 break
+            if cost_so_far > best_cost.get(current, float("inf")):
+                continue
             for direction_x, direction_y in GRID_NEIGHBORS:
                 neighbor = (
                     current[0] + direction_x,
@@ -301,7 +389,6 @@ class GridGame:
                 )
                 if (
                     not self.is_inside_grid(*neighbor)
-                    or neighbor in previous
                     or self.is_blocked(*neighbor)
                 ):
                     continue
@@ -316,8 +403,18 @@ class GridGame:
                     )
                 ):
                     continue
-                previous[neighbor] = current
-                frontier.append(neighbor)
+                step_cost = math.hypot(
+                    (direction_x - direction_y) * HALF_TILE_WIDTH,
+                    (direction_x + direction_y) * HALF_TILE_HEIGHT,
+                )
+                new_cost = cost_so_far + step_cost
+                if new_cost + 1e-9 < best_cost.get(neighbor, float("inf")):
+                    best_cost[neighbor] = new_cost
+                    previous[neighbor] = current
+                    heapq.heappush(
+                        frontier,
+                        (new_cost + heuristic(neighbor), new_cost, neighbor),
+                    )
 
         if destination not in previous:
             return None
@@ -369,6 +466,13 @@ class GridGame:
             self.mouse_destination = None
             self.cancel_attack()
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            shift_held = (
+                pygame.display.get_init()
+                and bool(pygame.key.get_mods() & pygame.KMOD_SHIFT)
+            )
+            if shift_held:
+                self.stand_and_attack(event.pos)
+                return True
             self.mouse_move_held = True
             self.mouse_destination = None
             target = self.pick_practice_dummy(event.pos)
@@ -383,7 +487,10 @@ class GridGame:
                     target = tile
             if target is None:
                 self.cancel_attack()
-                self.update_mouse_move(self.pick_tile(*event.pos))
+                destination = self.pick_tile(*event.pos)
+                if destination is None and getattr(self, "player", None) is not None:
+                    destination = self.nearest_tile(*event.pos)
+                self.update_mouse_move(destination)
             else:
                 self.start_attack(target)
         elif event.type == pygame.MOUSEBUTTONUP and event.button == 1:
@@ -392,16 +499,70 @@ class GridGame:
             self.attack_button_held = False
         return True
 
+    def stand_and_attack(self, screen_pos):
+        self.cancel_attack()
+        self.mouse_move_held = False
+        self.mouse_destination = None
+        self.move_path = []
+        if self.attack_cooldown > 0:
+            return
+        grid_x, grid_y = self.screen_to_grid(*screen_pos)
+        delta_x = grid_x - self.player.x
+        delta_y = grid_y - self.player.y
+        if abs(delta_x) < 1e-3 and abs(delta_y) < 1e-3:
+            delta_x, delta_y = 1.0, 1.0
+        self.player.attack(delta_x, delta_y)
+        self.attack_cooldown = MELEE_ATTACK_INTERVAL
+        step_x = 0 if abs(delta_x) < 0.35 * max(abs(delta_x), abs(delta_y)) else (1 if delta_x > 0 else -1)
+        step_y = 0 if abs(delta_y) < 0.35 * max(abs(delta_x), abs(delta_y)) else (1 if delta_y > 0 else -1)
+        target = (round(self.player.x) + step_x, round(self.player.y) + step_y)
+        if (
+            self.is_inside_grid(*target)
+            and self.world["tiles"][target[1]][target[0]]["practice_dummy"]
+        ):
+            self.practice_dummy.take_damage(MELEE_DAMAGE)
+
     def update(self, delta_seconds):
         self.practice_dummy.update(delta_seconds)
-        self.hover_tile = self.pick_tile(*pygame.mouse.get_pos())
-        self.update_mouse_move(self.hover_tile)
-        self.player.update(
+        mouse_pos = pygame.mouse.get_pos()
+        self.hover_tile = self.pick_tile(*mouse_pos)
+        follow_tile = self.hover_tile
+        if follow_tile is None and self.mouse_move_held:
+            follow_tile = self.nearest_tile(*mouse_pos)
+        self.update_mouse_move(follow_tile)
+        if (
+            self.player.move_target is None
+            and not self.move_path
+            and self.held_movement_keys
+            and not self.is_player_attacking()
+        ):
+            direction = self.pressed_direction()
+            if direction != (0, 0):
+                self.move_player_to(
+                    (
+                        round(self.player.x) + direction[0],
+                        round(self.player.y) + direction[1],
+                    )
+                )
+        continuing = bool(self.move_path or self.held_movement_keys)
+        leftover = self.player.update(
             delta_seconds,
-            continue_walking=bool(self.move_path),
+            continue_walking=continuing,
         )
-        if self.player.move_target is None and self.move_path:
+        while (
+            self.player.move_target is None
+            and self.move_path
+            and not self.is_player_attacking()
+        ):
             self.player.move_to(self.move_path.pop(0))
+            if leftover <= 0:
+                break
+            leftover = self.player.step_movement(
+                leftover,
+                continue_walking=bool(
+                    self.move_path or self.held_movement_keys
+                ),
+            )
         self.update_attack(delta_seconds)
 
     def draw_grid(self):
@@ -480,20 +641,6 @@ class GridGame:
                 self.practice_dummy.draw(self.screen, ground_position)
             else:
                 self.player.draw(self.screen, ground_position)
-        if self.attack_effect_remaining and self.attack_effect_target:
-            target_x, target_y = self.tile_center(*self.attack_effect_target)
-            color_strength = round(
-                140
-                * self.attack_effect_remaining
-                / ATTACK_EFFECT_DURATION
-            )
-            pygame.draw.line(
-                self.screen,
-                (255, 180 + color_strength // 2, color_strength),
-                (target_x - 7, target_y - 36),
-                (target_x + 7, target_y - 22),
-                width=2,
-            )
         pygame.display.flip()
 
     def run(self):

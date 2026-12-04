@@ -52,19 +52,22 @@ class PracticeDummy:
         self.health -= damage
         self.damage_amount = damage
         self.damage_text_remaining = PRACTICE_DUMMY_DAMAGE_TEXT_DURATION
-        self.animation.trigger_damage()
         if not self.health:
             self.respawn_remaining = PRACTICE_DUMMY_RESPAWN_DELAY
+            self.animation.trigger_death(PRACTICE_DUMMY_RESPAWN_DELAY)
+        else:
+            self.animation.trigger_damage()
         return damage
 
     def get_rect(self, ground_position):
-        return self.animation.image.get_rect(midbottom=ground_position)
+        return self.animation.frames[0].get_rect(midbottom=ground_position)
 
     def draw(self, surface, ground_position):
         image = self.animation.image
         rectangle = self.get_rect(ground_position)
-        rectangle.x += self.animation.damage_offset
-        surface.blit(image, rectangle)
+        draw_rect = self.animation.get_draw_rect(ground_position)
+        draw_rect.x += self.animation.damage_offset
+        surface.blit(image, draw_rect)
 
         if self.health < PRACTICE_DUMMY_MAX_HEALTH:
             bar = pygame.Rect(rectangle.centerx - 16, rectangle.top - 5, 32, 3)

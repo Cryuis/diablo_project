@@ -34,16 +34,17 @@ class PlayerMovementTests(unittest.TestCase):
         with patch("obj.player.player.PlayerAnimation", return_value=animation):
             return Player(0, 0, 48, 24)
 
-    def test_motion_eases_in_and_reaches_the_destination(self):
+    def test_motion_moves_linearly_and_reaches_the_destination(self):
         player = self.create_player(AnimationStub())
         player.move_to((1, 0))
         duration = player.move_duration
 
         player.update(duration * 0.25)
-        self.assertAlmostEqual(player.x, 0.15625)
+        self.assertAlmostEqual(player.x, 0.25)
 
-        player.update(duration * 0.75)
+        leftover = player.update(duration * 0.75 + 0.05)
         self.assertEqual(player.x, 1.0)
+        self.assertAlmostEqual(leftover, 0.05)
         self.assertIsNone(player.move_target)
 
     def test_queued_steps_do_not_stop_the_walk_cycle(self):
@@ -68,6 +69,19 @@ class PlayerMovementTests(unittest.TestCase):
         player.attack(1, -1)
 
         self.assertEqual([(1, -1)], animation.attacks)
+
+    def test_continuous_walking_moves_at_steady_speed_without_tile_stutter(self):
+        animation = AnimationStub()
+        player = self.create_player(animation)
+        player.move_to((1, 0))
+        duration = player.move_duration
+
+        player.update(duration * 0.25, continue_walking=True)
+        self.assertAlmostEqual(player.x, 0.25)
+
+        player.update(duration * 0.75, continue_walking=True)
+        self.assertEqual(player.x, 1.0)
+        self.assertEqual(animation.stop_count, 0)
 
 
 if __name__ == "__main__":

@@ -5,7 +5,7 @@ import math
 from animation.char.player import PlayerAnimation
 
 
-WALK_SPEED = 90.0
+WALK_SPEED = 105.0
 
 
 class Player:
@@ -41,23 +41,26 @@ class Player:
 
     def update(self, delta_seconds, continue_walking=False):
         self.animation.update(delta_seconds)
+        return self.step_movement(delta_seconds, continue_walking=continue_walking)
+
+    def step_movement(self, delta_seconds, continue_walking=False):
         if self.move_target is None:
-            return
+            return 0.0
+        if getattr(self.animation, "attack_frame", None) is not None:
+            return 0.0
 
         previous_screen_x = (self.x - self.y) * self.half_tile_width
         previous_screen_y = (self.x + self.y) * self.half_tile_height
-        self.move_elapsed = min(
-            self.move_elapsed + delta_seconds,
-            self.move_duration,
-        )
+        next_elapsed = self.move_elapsed + delta_seconds
+        unused_seconds = max(0.0, next_elapsed - self.move_duration)
+        self.move_elapsed = min(next_elapsed, self.move_duration)
         progress = self.move_elapsed / self.move_duration
-        eased_progress = progress * progress * (3 - 2 * progress)
         self.x = self.move_start[0] + (
             self.move_target[0] - self.move_start[0]
-        ) * eased_progress
+        ) * progress
         self.y = self.move_start[1] + (
             self.move_target[1] - self.move_start[1]
-        ) * eased_progress
+        ) * progress
         current_screen_x = (self.x - self.y) * self.half_tile_width
         current_screen_y = (self.x + self.y) * self.half_tile_height
         self.animation.advance(
@@ -72,6 +75,8 @@ class Player:
             self.move_target = None
             if not continue_walking:
                 self.animation.stop()
+            return unused_seconds
+        return 0.0
 
     def attack(self, delta_x, delta_y):
         self.animation.start_attack(delta_x, delta_y)
