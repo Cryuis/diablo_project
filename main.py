@@ -6,8 +6,10 @@ import math
 
 import pygame
 
+from obj.fence.fence import FENCE_VARIANTS, Fence
 from obj.player.player import Player
 from obj.pr_dummy.pr_dummy import PracticeDummy
+from obj.tent.tent import TENT_VARIANTS, Tent
 from obj.tree.tree import Tree
 from world_editor.world_data import (
     GRID_HEIGHT,
@@ -22,8 +24,13 @@ from world_editor.world_data import (
 )
 
 FPS = 60
-WINDOW_WIDTH = (GRID_WIDTH + GRID_HEIGHT) * HALF_TILE_WIDTH
-WINDOW_HEIGHT = (GRID_WIDTH + GRID_HEIGHT) * HALF_TILE_HEIGHT
+WORLD_PIXEL_WIDTH = (GRID_WIDTH + GRID_HEIGHT) * HALF_TILE_WIDTH
+WORLD_PIXEL_HEIGHT = (GRID_WIDTH + GRID_HEIGHT) * HALF_TILE_HEIGHT
+MAX_WINDOW_WIDTH = 1280
+MAX_WINDOW_HEIGHT = 720
+# The view shrinks to fit small worlds; otherwise the camera scrolls.
+WINDOW_WIDTH = min(MAX_WINDOW_WIDTH, WORLD_PIXEL_WIDTH)
+WINDOW_HEIGHT = min(MAX_WINDOW_HEIGHT, WORLD_PIXEL_HEIGHT)
 MELEE_DAMAGE = 10
 MELEE_ATTACK_INTERVAL = 0.6
 ATTACK_EFFECT_DURATION = 0.16
@@ -60,11 +67,18 @@ class GridGame:
             "Shift+click: stand & attack | WASD / arrows: step"
         )
         self.clock = pygame.time.Clock()
+        self.world_surface = pygame.Surface(
+            (WORLD_PIXEL_WIDTH, WORLD_PIXEL_HEIGHT)
+        )
+        self.camera_x = 0
+        self.camera_y = 0
 
         self.world = load_world()
         self.tile_images = {}
         self.tree = Tree()
         self.practice_dummy = PracticeDummy()
+        self.fence = Fence()
+        self.tent = Tent(sheet=self.fence.sheet)
         spawn_x, spawn_y = self.find_open_spawn()
         self.player = Player(
             spawn_x,
@@ -72,6 +86,7 @@ class GridGame:
             TILE_WIDTH,
             TILE_HEIGHT,
         )
+        self.center_camera_on_player()
         self.move_path = []
         self.hover_tile = None
         self.mouse_move_held = False
@@ -89,6 +104,36 @@ class GridGame:
         if cache_key not in self.tile_images:
             self.tile_images[cache_key] = load_tile_image(asset_path)
         return self.tile_images[cache_key]
+
+    def camera_limits(self):
+        return (
+            max(0, WORLD_PIXEL_WIDTH - WINDOW_WIDTH),
+            max(0, WORLD_PIXEL_HEIGHT - WINDOW_HEIGHT),
+        )
+
+    def clamp_camera(self, camera_x, camera_y):
+        limit_x, limit_y = self.camera_limits()
+        return (
+            max(0, min(limit_x, round(camera_x))),
+            max(0, min(limit_y, round(camera_y))),
+        )
+
+    def center_camera_on_player(self):
+        player_x, player_y = self.tile_center(
+            self.player.x,
+            self.player.y,
+        )
+        self.camera_x, self.camera_y = self.clamp_camera(
+            player_x - WINDOW_WIDTH / 2,
+            player_y - WINDOW_HEIGHT / 2,
+        )
+
+    def screen_to_world(self, position):
+        """Convert window coordinates into world-surface coordinates."""
+        return (
+            position[0] + getattr(self, "camera_x", 0),
+            position[1] + getattr(self, "camera_y", 0),
+        )
 
     @staticmethod
     def is_inside_grid(grid_x, grid_y):
@@ -240,7 +285,9 @@ class GridGame:
 
     def is_blocked(self, grid_x, grid_y):
         tile = self.world["tiles"][grid_y][grid_x]
-        return tile["tree"] or tile["practice_dummy"]
+        return bool(
+            tile["tree"] or tile["practice_dummy"] or tile.get("object")
+        )
 
     def is_in_attack_range(self, target):
         player_tile = (round(self.player.x), round(self.player.y))
@@ -470,14 +517,15 @@ class GridGame:
                 pygame.display.get_init()
                 and bool(pygame.key.get_mods() & pygame.KMOD_SHIFT)
             )
+            mouse_pos = self.screen_to_world(event.pos)
             if shift_held:
-                self.stand_and_attack(event.pos)
+                self.stand_and_attack(mouse_pos)
                 return True
             self.mouse_move_held = True
             self.mouse_destination = None
-            target = self.pick_practice_dummy(event.pos)
+            target = self.pick_practice_dummy(mouse_pos)
             if target is None:
-                tile = self.pick_tile(*event.pos)
+                tile = self.pick_tile(*mouse_pos)
                 if (
                     tile is not None
                     and self.world["tiles"][tile[1]][tile[0]][
@@ -487,9 +535,9 @@ class GridGame:
                     target = tile
             if target is None:
                 self.cancel_attack()
-                destination = self.pick_tile(*event.pos)
+                destination = self.pick_tile(*mouse_pos)
                 if destination is None and getattr(self, "player", None) is not None:
-                    destination = self.nearest_tile(*event.pos)
+                    destination = self.nearest_tile(*mouse_pos)
                 self.update_mouse_move(destination)
             else:
                 self.start_attack(target)
@@ -524,7 +572,7 @@ class GridGame:
 
     def update(self, delta_seconds):
         self.practice_dummy.update(delta_seconds)
-        mouse_pos = pygame.mouse.get_pos()
+        mouse_pos = self.screen_to_world(pygame.mouse.get_pos())
         self.hover_tile = self.pick_tile(*mouse_pos)
         follow_tile = self.hover_tile
         if follow_tile is None and self.mouse_move_held:
@@ -564,9 +612,11 @@ class GridGame:
                 ),
             )
         self.update_attack(delta_seconds)
+        self.center_camera_on_player()
 
     def draw_grid(self):
-        self.screen.fill("#111012")
+        surface = self.world_surface
+        surface.fill("#111012")
         for depth in range(GRID_WIDTH + GRID_HEIGHT - 1):
             for grid_y in range(GRID_HEIGHT):
                 grid_x = depth - grid_y
@@ -581,16 +631,16 @@ class GridGame:
                 ]
                 tile = self.world["tiles"][grid_y][grid_x]
                 if tile["ground"] is None:
-                    pygame.draw.polygon(self.screen, "#171618", points)
+                    pygame.draw.polygon(surface, "#171618", points)
                 else:
                     ground = self.get_tile_image(tile["ground"])
-                    self.screen.blit(
+                    surface.blit(
                         ground,
                         ground.get_rect(center=(center_x, center_y)),
                     )
                 if tile["overlay"] is not None:
                     overlay = self.get_tile_image(tile["overlay"])
-                    self.screen.blit(
+                    surface.blit(
                         overlay,
                         overlay.get_rect(center=(center_x, center_y)),
                     )
@@ -603,7 +653,7 @@ class GridGame:
                 (center_x, center_y + HALF_TILE_HEIGHT),
                 (center_x - HALF_TILE_WIDTH, center_y),
             ]
-            pygame.draw.polygon(self.screen, "#c4a66e", points, width=2)
+            pygame.draw.polygon(surface, "#c4a66e", points, width=2)
 
         drawables = []
         for grid_y, row in enumerate(self.world["tiles"]):
@@ -626,6 +676,16 @@ class GridGame:
                             self.tile_center(grid_x, grid_y),
                         )
                     )
+                world_object = tile.get("object")
+                if world_object is not None:
+                    drawables.append(
+                        (
+                            grid_x + grid_y,
+                            grid_x,
+                            world_object,
+                            self.tile_center(grid_x, grid_y),
+                        )
+                    )
         drawables.append(
             (
                 self.player.x + self.player.y,
@@ -636,11 +696,33 @@ class GridGame:
         )
         for _, _, drawable_type, ground_position in sorted(drawables):
             if drawable_type == "tree":
-                self.tree.draw(self.screen, ground_position)
+                self.tree.draw(surface, ground_position)
             elif drawable_type == "practice_dummy":
-                self.practice_dummy.draw(self.screen, ground_position)
+                self.practice_dummy.draw(surface, ground_position)
+            elif drawable_type in FENCE_VARIANTS:
+                self.fence.draw(
+                    surface,
+                    ground_position,
+                    variant=drawable_type,
+                )
+            elif drawable_type in TENT_VARIANTS:
+                self.tent.draw(
+                    surface,
+                    ground_position,
+                    variant=drawable_type,
+                )
             else:
-                self.player.draw(self.screen, ground_position)
+                self.player.draw(surface, ground_position)
+        self.screen.blit(
+            surface,
+            (0, 0),
+            pygame.Rect(
+                self.camera_x,
+                self.camera_y,
+                WINDOW_WIDTH,
+                WINDOW_HEIGHT,
+            ),
+        )
         pygame.display.flip()
 
     def run(self):

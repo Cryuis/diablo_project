@@ -10,10 +10,12 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from obj.fence.fence import FENCE_VARIANTS, Fence
 from obj.pr_dummy.pr_dummy import (
     PRACTICE_DUMMY_ASSET,
     PracticeDummy,
 )
+from obj.tent.tent import TENT_VARIANTS, Tent
 from obj.tree.tree import TREE_ASSET, Tree
 from world_editor.world_data import (
     GRID_HEIGHT,
@@ -38,9 +40,17 @@ from world_editor.world_data import (
 MAP_WIDTH = (GRID_WIDTH + GRID_HEIGHT) * HALF_TILE_WIDTH
 MAP_HEIGHT = (GRID_WIDTH + GRID_HEIGHT) * HALF_TILE_HEIGHT
 SIDEBAR_WIDTH = 320
-WINDOW_HEIGHT = 600
-WINDOW_WIDTH = MAP_WIDTH + SIDEBAR_WIDTH
-MAP_OFFSET_Y = (WINDOW_HEIGHT - MAP_HEIGHT) // 2
+MAP_VIEW_WIDTH = 960
+WINDOW_HEIGHT = 720
+WINDOW_WIDTH = MAP_VIEW_WIDTH + SIDEBAR_WIDTH
+MAP_VIEW_RECT = pygame.Rect(0, 0, MAP_VIEW_WIDTH, WINDOW_HEIGHT)
+PAN_STEP = 40
+PAN_KEYS = {
+    pygame.K_LEFT: (-1, 0),
+    pygame.K_RIGHT: (1, 0),
+    pygame.K_UP: (0, -1),
+    pygame.K_DOWN: (0, 1),
+}
 PALETTE_COLUMNS = 3
 PALETTE_CELL_HEIGHT = 68
 PALETTE_GAP = 6
@@ -54,11 +64,15 @@ class WorldEditor:
             "World Editor | Left-click: paint/select | Right-click: erase | Ctrl+S: export"
         )
         self.clock = pygame.time.Clock()
+        self.map_surface = pygame.Surface((MAP_WIDTH, MAP_HEIGHT))
+        self.camera_x = 0
+        self.camera_y = 0
+        self.panning = False
         self.title_font = pygame.font.SysFont("arial", 22, bold=True)
         self.font = pygame.font.SysFont("arial", 15)
         self.small_font = pygame.font.SysFont("arial", 12)
 
-        self.sidebar_x = MAP_WIDTH
+        self.sidebar_x = MAP_VIEW_WIDTH
         self.palette_search_rect = pygame.Rect(
             self.sidebar_x + 16,
             104,
@@ -75,6 +89,8 @@ class WorldEditor:
         self.tile_images = {}
         self.tree = Tree()
         self.practice_dummy = PracticeDummy()
+        self.fence = Fence()
+        self.tent = Tent(sheet=self.fence.sheet)
         self.palette = self.load_palette()
         self.selected_index = next(
             (
@@ -85,6 +101,7 @@ class WorldEditor:
             None,
         )
         self.world = load_world()
+        self.center_camera()
         self.hover_tile = None
         self.status = f"Export writes {WORLD_PATH.name}; main.py loads it on startup."
 
@@ -104,6 +121,24 @@ class WorldEditor:
                 "image": self.practice_dummy.preview_image,
             },
         ]
+        for variant_name, spec in FENCE_VARIANTS.items():
+            palette.append(
+                {
+                    "asset": variant_name,
+                    "name": spec["label"],
+                    "layer": "object",
+                    "image": self.fence.preview_images[variant_name],
+                }
+            )
+        for variant_name, spec in TENT_VARIANTS.items():
+            palette.append(
+                {
+                    "asset": variant_name,
+                    "name": spec["label"],
+                    "layer": "object",
+                    "image": self.tent.preview_images[variant_name],
+                }
+            )
         for asset_path in sorted(tile_directory.rglob("*.png")):
             if asset_path.stat().st_size > 2_000_000:
                 continue
@@ -157,12 +192,36 @@ class WorldEditor:
             self.tile_images[cache_key] = load_tile_image(asset_path)
         return self.tile_images[cache_key]
 
+    def camera_limits(self):
+        return (
+            max(0, MAP_WIDTH - MAP_VIEW_WIDTH),
+            max(0, MAP_HEIGHT - WINDOW_HEIGHT),
+        )
+
+    def clamp_camera(self, camera_x, camera_y):
+        limit_x, limit_y = self.camera_limits()
+        return (
+            max(0, min(limit_x, round(camera_x))),
+            max(0, min(limit_y, round(camera_y))),
+        )
+
+    def center_camera(self):
+        self.camera_x, self.camera_y = self.clamp_camera(
+            (MAP_WIDTH - MAP_VIEW_WIDTH) / 2,
+            (MAP_HEIGHT - WINDOW_HEIGHT) / 2,
+        )
+
+    def pan_camera(self, delta_x, delta_y):
+        self.camera_x, self.camera_y = self.clamp_camera(
+            self.camera_x + delta_x,
+            self.camera_y + delta_y,
+        )
+
     def tile_center(self, grid_x, grid_y):
         return (
             (grid_x - grid_y) * HALF_TILE_WIDTH
             + GRID_HEIGHT * HALF_TILE_WIDTH,
-            (grid_x + grid_y + 1) * HALF_TILE_HEIGHT
-            + MAP_OFFSET_Y,
+            (grid_x + grid_y + 1) * HALF_TILE_HEIGHT,
         )
 
     @staticmethod
@@ -170,7 +229,10 @@ class WorldEditor:
         return 0 <= grid_x < GRID_WIDTH and 0 <= grid_y < GRID_HEIGHT
 
     def pick_tile(self, screen_x, screen_y):
-        screen_y -= MAP_OFFSET_Y
+        if not MAP_VIEW_RECT.collidepoint(screen_x, screen_y):
+            return None
+        screen_x += self.camera_x
+        screen_y += self.camera_y
         for depth in range(GRID_WIDTH + GRID_HEIGHT - 2, -1, -1):
             for grid_y in range(GRID_HEIGHT - 1, -1, -1):
                 grid_x = depth - grid_y
@@ -240,6 +302,11 @@ class WorldEditor:
         if selected["layer"] in ("tree", "practice_dummy"):
             tile["tree"] = selected["layer"] == "tree"
             tile["practice_dummy"] = selected["layer"] == "practice_dummy"
+            tile["object"] = None
+        elif selected["layer"] == "object":
+            tile["object"] = selected["asset"]
+            tile["tree"] = False
+            tile["practice_dummy"] = False
         else:
             tile[selected["layer"]] = selected["asset"]
 
@@ -252,6 +319,7 @@ class WorldEditor:
             "overlay": None,
             "tree": False,
             "practice_dummy": False,
+            "object": None,
         }
 
     def export_world(self):
@@ -294,6 +362,9 @@ class WorldEditor:
             elif event.key == pygame.K_n:
                 self.world = new_world()
                 self.status = "Started a new empty world."
+            elif event.key in PAN_KEYS:
+                delta_x, delta_y = PAN_KEYS[event.key]
+                self.pan_camera(delta_x * PAN_STEP, delta_y * PAN_STEP)
         elif event.type == pygame.MOUSEWHEEL:
             if self.palette_area.collidepoint(pygame.mouse.get_pos()):
                 self.palette_scroll = max(
@@ -304,8 +375,16 @@ class WorldEditor:
                         - event.y * (PALETTE_CELL_HEIGHT + PALETTE_GAP),
                     ),
                 )
+            elif MAP_VIEW_RECT.collidepoint(pygame.mouse.get_pos()):
+                shift_held = bool(pygame.key.get_mods() & pygame.KMOD_SHIFT)
+                if shift_held:
+                    self.pan_camera(-event.y * PAN_STEP, 0)
+                else:
+                    self.pan_camera(0, -event.y * PAN_STEP)
         elif event.type == pygame.MOUSEBUTTONDOWN:
-            if event.button == 1:
+            if event.button == 2:
+                self.panning = True
+            elif event.button == 1:
                 if self.palette_search_rect.collidepoint(event.pos):
                     self.search_focused = True
                 elif self.export_button.collidepoint(event.pos):
@@ -329,12 +408,17 @@ class WorldEditor:
             elif event.button == 3:
                 self.search_focused = False
                 self.erase_tile(self.pick_tile(*event.pos))
+        elif event.type == pygame.MOUSEBUTTONUP and event.button == 2:
+            self.panning = False
         elif event.type == pygame.MOUSEMOTION:
+            if self.panning:
+                self.pan_camera(-event.rel[0], -event.rel[1])
             self.hover_tile = self.pick_tile(*event.pos)
         return True
 
     def draw_map(self):
-        self.screen.fill("#111012")
+        surface = self.map_surface
+        surface.fill("#111012")
         for depth in range(GRID_WIDTH + GRID_HEIGHT - 1):
             for grid_y in range(GRID_HEIGHT):
                 grid_x = depth - grid_y
@@ -348,15 +432,15 @@ class WorldEditor:
                     (center[0], center[1] + HALF_TILE_HEIGHT),
                     (center[0] - HALF_TILE_WIDTH, center[1]),
                 ]
-                pygame.draw.polygon(self.screen, "#171618", points)
+                pygame.draw.polygon(surface, "#171618", points)
                 tile = self.world["tiles"][grid_y][grid_x]
                 for layer in ("ground", "overlay"):
                     asset = tile[layer]
                     if asset is None:
                         continue
                     image = self.get_tile_image(asset)
-                    self.screen.blit(image, image.get_rect(center=center))
-                pygame.draw.polygon(self.screen, "#514b45", points, width=1)
+                    surface.blit(image, image.get_rect(center=center))
+                pygame.draw.polygon(surface, "#514b45", points, width=1)
 
         if self.hover_tile is not None:
             center = self.tile_center(*self.hover_tile)
@@ -366,7 +450,7 @@ class WorldEditor:
                 (center[0], center[1] + HALF_TILE_HEIGHT),
                 (center[0] - HALF_TILE_WIDTH, center[1]),
             ]
-            pygame.draw.polygon(self.screen, "#c4a66e", points, width=2)
+            pygame.draw.polygon(surface, "#c4a66e", points, width=2)
 
         for depth in range(GRID_WIDTH + GRID_HEIGHT - 1):
             for grid_y in range(GRID_HEIGHT):
@@ -375,12 +459,36 @@ class WorldEditor:
                     continue
                 tile = self.world["tiles"][grid_y][grid_x]
                 if tile["tree"]:
-                    self.tree.draw(self.screen, self.tile_center(grid_x, grid_y))
+                    self.tree.draw(surface, self.tile_center(grid_x, grid_y))
                 if tile["practice_dummy"]:
                     self.practice_dummy.draw(
-                        self.screen,
+                        surface,
                         self.tile_center(grid_x, grid_y),
                     )
+                world_object = tile.get("object")
+                if world_object in FENCE_VARIANTS:
+                    self.fence.draw(
+                        surface,
+                        self.tile_center(grid_x, grid_y),
+                        variant=world_object,
+                    )
+                elif world_object in TENT_VARIANTS:
+                    self.tent.draw(
+                        surface,
+                        self.tile_center(grid_x, grid_y),
+                        variant=world_object,
+                    )
+
+        self.screen.blit(
+            surface,
+            MAP_VIEW_RECT.topleft,
+            pygame.Rect(
+                self.camera_x,
+                self.camera_y,
+                MAP_VIEW_WIDTH,
+                WINDOW_HEIGHT,
+            ),
+        )
 
     def draw_palette(self):
         self.screen.fill("#211f20", (self.sidebar_x, 0, SIDEBAR_WIDTH, WINDOW_HEIGHT))

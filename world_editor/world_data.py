@@ -5,6 +5,9 @@ from pathlib import Path
 
 import pygame
 
+from obj.fence.fence import FENCE_VARIANTS
+from obj.tent.tent import TENT_VARIANTS
+
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 WORLD_PATH = PROJECT_ROOT / "world.json"
@@ -15,11 +18,12 @@ OUTDOOR_ATLAS_WIDTH = 1601
 OUTDOOR_ATLAS_HEIGHT = 4768
 OUTDOOR_TILE_WIDTH = 160
 OUTDOOR_TILE_HEIGHT = 80
+SUPPORTED_WORLD_OBJECTS = frozenset(FENCE_VARIANTS) | frozenset(TENT_VARIANTS)
 
-GRID_WIDTH = 24
-GRID_HEIGHT = 14
-TILE_WIDTH = 48
-TILE_HEIGHT = 24
+GRID_WIDTH = 40
+GRID_HEIGHT = 24
+TILE_WIDTH = 50
+TILE_HEIGHT = 25
 HALF_TILE_WIDTH = TILE_WIDTH // 2
 HALF_TILE_HEIGHT = TILE_HEIGHT // 2
 
@@ -39,6 +43,7 @@ def new_world():
                     "overlay": None,
                     "tree": False,
                     "practice_dummy": False,
+                    "object": None,
                 }
                 for _ in range(GRID_WIDTH)
             ]
@@ -173,6 +178,19 @@ def validate_world(world):
                 raise ValueError(
                     "A tile cannot contain both a tree and a practice dummy."
                 )
+            world_object = cell.get("object")
+            if "object" not in cell:
+                cell["object"] = None
+            elif world_object is not None:
+                if (
+                    not isinstance(world_object, str)
+                    or world_object not in SUPPORTED_WORLD_OBJECTS
+                ):
+                    raise ValueError(f"Unsupported world object: {world_object}")
+                if cell["tree"] or cell["practice_dummy"]:
+                    raise ValueError(
+                        "A tile cannot combine an object with a tree or practice dummy."
+                    )
             for layer in ("ground", "overlay"):
                 tile_reference = cell.get(layer)
                 if tile_reference is not None:

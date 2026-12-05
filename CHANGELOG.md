@@ -6,6 +6,7 @@ All notable changes to this project will be documented here.
 
 ### Added
 
+- Scrolling camera that keeps the player centered whenever the world is larger than the window, plus map panning in the world editor (middle-drag, arrow keys, mouse wheel).
 - Tree and practice-dummy placement in the world editor, with collision in gameplay.
 - Search for tiles and objects in the world editor palette.
 - Practice-dummy idle, get-hit, death, and stand-up animations from `assets/char/mummy.png`, health feedback, and basic melee combat.
@@ -14,6 +15,7 @@ All notable changes to this project will be documented here.
 
 ### Changed
 
+- Enlarged the world to a 40 x 24 grid with 50 x 25 isometric tiles and larger fence and settlement prop sprites.
 - Updated player movement to Diablo 1 grid-locked constant-speed stepping with frame-remainder carryover across tile boundaries and attack movement lock.
 - Upgraded pathfinding to isometric screen-distance A* with closest-reachable-tile fallback when clicking blocked tiles or off-grid areas.
 - Continuous tile-by-tile movement while holding WASD or arrow keys without OS key-repeat delay.

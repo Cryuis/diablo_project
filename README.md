@@ -51,6 +51,8 @@ python world_editor/worldeditor.py
 - **Paint a tile:** Left-click a map tile.
 - **Erase a tile:** Right-click it.
 - **Browse the palette:** Scroll while the pointer is over the palette.
+- **Pan the map:** Drag with the middle mouse button, use the arrow keys, or
+  scroll the wheel while the pointer is over the map (Shift+wheel pans sideways).
 - **Export:** Press **Ctrl+S** or click **Export World** to save `world.json`.
 - **Reload:** Press **L** or click **Load Exported World**.
 - **New map:** Press **N** or click **New Empty World**.
