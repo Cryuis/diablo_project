@@ -11,6 +11,13 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from obj.fence.fence import FENCE_VARIANTS, Fence
+from obj.house.house import (
+    HOUSE_FOOTPRINT,
+    HOUSE_VARIANTS,
+    House,
+    collision_tiles,
+)
+from obj.player_tent.player_tent import PlayerTent
 from obj.pr_dummy.pr_dummy import (
     PRACTICE_DUMMY_ASSET,
     PracticeDummy,
@@ -22,11 +29,15 @@ from world_editor.world_data import (
     GRID_WIDTH,
     HALF_TILE_HEIGHT,
     HALF_TILE_WIDTH,
+    OUTDOOR_2_ATLAS_ASSET,
+    OUTDOOR_2_ATLAS_HEIGHT,
+    OUTDOOR_2_ATLAS_WIDTH,
     OUTDOOR_ATLAS_ASSET,
     OUTDOOR_ATLAS_HEIGHT,
     OUTDOOR_ATLAS_WIDTH,
     OUTDOOR_TILE_HEIGHT,
     OUTDOOR_TILE_WIDTH,
+    PLAYER_TENT_OBJECT,
     PROJECT_ROOT as DATA_ROOT,
     WORLD_PATH,
     load_tile_image,
@@ -90,7 +101,9 @@ class WorldEditor:
         self.tree = Tree()
         self.practice_dummy = PracticeDummy()
         self.fence = Fence()
+        self.house = House()
         self.tent = Tent(sheet=self.fence.sheet)
+        self.player_tent = PlayerTent(self.tent.images["tent"])
         self.palette = self.load_palette()
         self.selected_index = next(
             (
@@ -139,6 +152,23 @@ class WorldEditor:
                     "image": self.tent.preview_images[variant_name],
                 }
             )
+        for variant_name, spec in HOUSE_VARIANTS.items():
+            palette.append(
+                {
+                    "asset": variant_name,
+                    "name": spec["label"],
+                    "layer": "object",
+                    "image": self.house.preview_images[variant_name],
+                }
+            )
+        palette.append(
+            {
+                "asset": PLAYER_TENT_OBJECT,
+                "name": "Player tent (enterable)",
+                "layer": "object",
+                "image": self.player_tent.preview_image,
+            }
+        )
         for asset_path in sorted(tile_directory.rglob("*.png")):
             if asset_path.stat().st_size > 2_000_000:
                 continue
@@ -162,28 +192,43 @@ class WorldEditor:
                 }
             )
 
-        for row in range(OUTDOOR_ATLAS_HEIGHT // OUTDOOR_TILE_HEIGHT):
-            for column in range(OUTDOOR_ATLAS_WIDTH // OUTDOOR_TILE_WIDTH):
-                asset = {
-                    "asset": OUTDOOR_ATLAS_ASSET,
-                    "rect": [
-                        column * OUTDOOR_TILE_WIDTH,
-                        row * OUTDOOR_TILE_HEIGHT,
-                        OUTDOOR_TILE_WIDTH,
-                        OUTDOOR_TILE_HEIGHT,
-                    ],
-                }
-                image = self.get_tile_image(asset)
-                if pygame.mask.from_surface(image).count() < 12:
-                    continue
-                palette.append(
-                    {
-                        "asset": asset,
-                        "name": f"outdoor {column + 1},{row + 1}",
-                        "layer": "ground",
-                        "image": image,
+        atlases = (
+            (
+                OUTDOOR_ATLAS_ASSET,
+                OUTDOOR_ATLAS_WIDTH,
+                OUTDOOR_ATLAS_HEIGHT,
+                "outdoor",
+            ),
+            (
+                OUTDOOR_2_ATLAS_ASSET,
+                OUTDOOR_2_ATLAS_WIDTH,
+                OUTDOOR_2_ATLAS_HEIGHT,
+                "outdoor 2",
+            ),
+        )
+        for atlas_asset, atlas_width, atlas_height, label in atlases:
+            for row in range(atlas_height // OUTDOOR_TILE_HEIGHT):
+                for column in range(atlas_width // OUTDOOR_TILE_WIDTH):
+                    asset = {
+                        "asset": atlas_asset,
+                        "rect": [
+                            column * OUTDOOR_TILE_WIDTH,
+                            row * OUTDOOR_TILE_HEIGHT,
+                            OUTDOOR_TILE_WIDTH,
+                            OUTDOOR_TILE_HEIGHT,
+                        ],
                     }
-                )
+                    image = self.get_tile_image(asset)
+                    if pygame.mask.from_surface(image).count() < 12:
+                        continue
+                    palette.append(
+                        {
+                            "asset": asset,
+                            "name": f"{label} {column + 1},{row + 1}",
+                            "layer": "ground",
+                            "image": image,
+                        }
+                    )
         return palette
 
     def get_tile_image(self, asset_path):
@@ -293,11 +338,26 @@ class WorldEditor:
                 return palette_index
         return None
 
+    def clear_footprint_objects_at(self, grid_x, grid_y):
+        """Remove buildings whose footprint covers the tile being repainted."""
+        for anchor_y, row in enumerate(self.world["tiles"]):
+            for anchor_x, tile in enumerate(row):
+                if tile.get("object") not in HOUSE_VARIANTS:
+                    continue
+                if (grid_x, grid_y) in collision_tiles(anchor_x, anchor_y):
+                    tile["object"] = None
+
     def paint_tile(self, location):
         if location is None or self.selected_index is None:
             return
         grid_x, grid_y = location
         selected = self.palette[self.selected_index]
+        if selected["layer"] == "object" and selected["asset"] in HOUSE_VARIANTS:
+            for tile_x, tile_y in collision_tiles(grid_x, grid_y):
+                if not (0 <= tile_x < GRID_WIDTH and 0 <= tile_y < GRID_HEIGHT):
+                    return
+        if selected["layer"] in ("tree", "practice_dummy", "object"):
+            self.clear_footprint_objects_at(grid_x, grid_y)
         tile = self.world["tiles"][grid_y][grid_x]
         if selected["layer"] in ("tree", "practice_dummy"):
             tile["tree"] = selected["layer"] == "tree"
@@ -314,6 +374,7 @@ class WorldEditor:
         if location is None:
             return
         grid_x, grid_y = location
+        self.clear_footprint_objects_at(grid_x, grid_y)
         self.world["tiles"][grid_y][grid_x] = {
             "ground": None,
             "overlay": None,
@@ -452,32 +513,65 @@ class WorldEditor:
             ]
             pygame.draw.polygon(surface, "#c4a66e", points, width=2)
 
-        for depth in range(GRID_WIDTH + GRID_HEIGHT - 1):
-            for grid_y in range(GRID_HEIGHT):
-                grid_x = depth - grid_y
-                if not self.is_inside_grid(grid_x, grid_y):
-                    continue
-                tile = self.world["tiles"][grid_y][grid_x]
+        drawables = []
+        for grid_y, row in enumerate(self.world["tiles"]):
+            for grid_x, tile in enumerate(row):
+                ground_position = self.tile_center(grid_x, grid_y)
                 if tile["tree"]:
-                    self.tree.draw(surface, self.tile_center(grid_x, grid_y))
+                    drawables.append(
+                        (grid_x + grid_y, grid_x, "tree", ground_position)
+                    )
                 if tile["practice_dummy"]:
-                    self.practice_dummy.draw(
-                        surface,
-                        self.tile_center(grid_x, grid_y),
+                    drawables.append(
+                        (
+                            grid_x + grid_y,
+                            grid_x,
+                            "practice_dummy",
+                            ground_position,
+                        )
                     )
                 world_object = tile.get("object")
-                if world_object in FENCE_VARIANTS:
-                    self.fence.draw(
-                        surface,
-                        self.tile_center(grid_x, grid_y),
-                        variant=world_object,
+                if world_object is not None:
+                    sort_x, sort_y = grid_x, grid_y
+                    if world_object in HOUSE_VARIANTS:
+                        sort_x += HOUSE_FOOTPRINT[0] - 1
+                        sort_y += HOUSE_FOOTPRINT[1] - 1
+                    drawables.append(
+                        (
+                            sort_x + sort_y,
+                            sort_x,
+                            world_object,
+                            ground_position,
+                        )
                     )
-                elif world_object in TENT_VARIANTS:
-                    self.tent.draw(
-                        surface,
-                        self.tile_center(grid_x, grid_y),
-                        variant=world_object,
-                    )
+
+        for _, _, drawable_type, ground_position in sorted(drawables):
+            if drawable_type == "tree":
+                self.tree.draw(surface, ground_position)
+            elif drawable_type == "practice_dummy":
+                self.practice_dummy.draw(surface, ground_position)
+            elif drawable_type in FENCE_VARIANTS:
+                self.fence.draw(
+                    surface,
+                    ground_position,
+                    variant=drawable_type,
+                )
+            elif drawable_type in TENT_VARIANTS:
+                self.tent.draw(
+                    surface,
+                    ground_position,
+                    variant=drawable_type,
+                )
+            elif drawable_type in HOUSE_VARIANTS:
+                self.house.draw(
+                    surface,
+                    ground_position,
+                    variant=drawable_type,
+                )
+            elif drawable_type == PLAYER_TENT_OBJECT:
+                # Draw the hut solid so the palette preview matches the game;
+                # the interior only appears in play while the player is in it.
+                self.player_tent.draw(surface, ground_position)
 
         self.screen.blit(
             surface,

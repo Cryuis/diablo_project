@@ -120,9 +120,13 @@ class Fence:
         anchor = (ground_position[0], ground_position[1] + FENCE_GROUND_OFFSET_Y)
         return image.get_rect(midbottom=anchor)
 
-    def draw(self, surface, ground_position, variant=None):
+    def draw(self, surface, ground_position, variant=None, alpha=255):
         name = variant or self.default_variant
-        surface.blit(
-            self.images[name],
-            self.get_rect(ground_position, variant=name),
-        )
+        alpha = max(0, min(255, round(alpha)))
+        if alpha <= 0:
+            return
+        image = self.images[name]
+        if alpha < 255:
+            image = image.copy()
+            image.set_alpha(alpha)
+        surface.blit(image, self.get_rect(ground_position, variant=name))

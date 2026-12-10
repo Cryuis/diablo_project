@@ -33,7 +33,29 @@ python main.py
   zero health.
 - **WASD or arrow keys:** Step around the map. Press two direction keys
   together to move diagonally.
-- **Escape:** Quit.
+- **Enter your tent:** Walk onto the player tent in the settlement. The hut
+  fades away to reveal the furnished interior, shelves, jars, table, and your
+  character inside.
+- **Enter a house:** Walk into the cottage's doorway on its front wall. The game
+  switches to a furnished room inside, with a plank floor, a stone hearth and
+  firewood, a bed, a chest, a table with a stool, and a barrel and pots. Walk
+  onto the doorway at the front of the room to step back outside.
+- **CHAR / QUESTS / MAP / INV / SPELLS:** Open that HUD panel. Click the
+  same button again, or press Escape, to close it.
+- **MENU:** Pause the game and choose Resume or Quit.
+- **Hover a globe:** Read the current health or mana total.
+- **Belt slots:** Hover one of the item slots along the top of the HUD to read
+  its tooltip. Click the hoe to ready it; click it again to stow it. Click a
+  belt slot to ready it, then click an item in the INV pack to move that item
+  onto the belt; the slot's previous item (such as the hoe) returns to the
+  pack. With no slot readied, a pack item drops into the first empty slot.
+- **Till soil:** With the hoe readied, click an adjacent grass or dirt tile.
+  The warrior swings the hoe and the tile turns into tilled, furrowed ground.
+- **Sow seeds:** Take the spinach seeds from the cottage chest, put them on
+  the belt, and ready them. Click an adjacent tilled tile and the seeds are
+  planted into it, turning the furrows into sown ground; each planting uses
+  one seed.
+- **Escape:** Close an open panel, or quit when none is open.
 
 Movement stays on the tile grid. Trees and practice dummies block movement,
 and diagonal paths cannot pass between blocked corners.
@@ -60,6 +82,12 @@ python world_editor/worldeditor.py
 
 Select **Tree (blocks)** or **Practice dummy** from the palette to place an
 obstacle. The practice dummy uses an idle animation from `assets/char/mummy.png`.
+Select **Player tent (enterable)** to place your walk-in tent; unlike the other
+settlement props it does not block movement, so you can step inside. Select
+**House** to place a timber cottage that occupies and blocks a 5 x 5 tile
+footprint, except for the doorway on its front wall. Tiles from
+both `assets/tiles/outdoor.png` and the newer `assets/tiles/outdoor_2.png` are
+available in the searchable palette.
 The editor displays tile outlines to help with placement; they are hidden during
 gameplay.
 

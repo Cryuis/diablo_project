@@ -27,6 +27,11 @@ ATTACK_DIRECTION_COUNT = DIRECTION_COUNT
 ATTACK_FRAME_COUNT = ATTACK_SPEC[5]
 ATTACK_FRAME_RATE = 28
 ATTACK_DURATION = ATTACK_FRAME_COUNT / ATTACK_FRAME_RATE
+# The sheet has no dedicated hoe animation, so tilling reuses the same swing
+# frames played slower, which reads as a deliberate chop into the soil.
+TILL_FRAME_COUNT = ATTACK_FRAME_COUNT
+TILL_FRAME_RATE = 16
+TILL_DURATION = TILL_FRAME_COUNT / TILL_FRAME_RATE
 
 
 class PlayerAnimation:
@@ -53,6 +58,9 @@ class PlayerAnimation:
         self.attack_remaining = 0.0
         self.attack_frame = None
         self.attack_direction_row = 0
+        self.till_remaining = 0.0
+        self.till_frame = None
+        self.till_direction_row = 0
 
     def _load_block(self, spec):
         origin_x, origin_y, cell_w, cell_h, row_step, frame_count, anchor_x, anchor_y = spec
@@ -123,12 +131,38 @@ class PlayerAnimation:
         self.direction_row = row
         self.attack_direction_row = row
         self.facing = DIRECTION_NAMES[row]
+        self.till_remaining = 0.0
+        self.till_frame = None
         self.attack_remaining = ATTACK_DURATION
         self.attack_frame = 0
         self.idle_elapsed = 0.0
         self.idle_frame = 0
 
+    def start_till(self, dx, dy):
+        row = self.direction_row_for_delta(dx, dy)
+        self.direction_row = row
+        self.till_direction_row = row
+        self.facing = DIRECTION_NAMES[row]
+        self.attack_remaining = 0.0
+        self.attack_frame = None
+        self.till_remaining = TILL_DURATION
+        self.till_frame = 0
+        self.idle_elapsed = 0.0
+        self.idle_frame = 0
+
     def update(self, delta_seconds):
+        self.till_remaining = max(
+            0.0,
+            getattr(self, "till_remaining", 0.0) - delta_seconds,
+        )
+        if self.till_remaining:
+            elapsed = TILL_DURATION - self.till_remaining
+            self.till_frame = min(
+                int(elapsed * TILL_FRAME_RATE + 1e-9),
+                TILL_FRAME_COUNT - 1,
+            )
+        else:
+            self.till_frame = None
         self.attack_remaining = max(
             0.0,
             self.attack_remaining - delta_seconds,
@@ -139,6 +173,8 @@ class PlayerAnimation:
                 int(elapsed * ATTACK_FRAME_RATE + 1e-9),
                 ATTACK_FRAME_COUNT - 1,
             )
+        elif self.till_frame is not None:
+            self.attack_frame = None
         else:
             self.attack_frame = None
             idle_duration = 1.0 / IDLE_FRAME_RATE
@@ -150,20 +186,38 @@ class PlayerAnimation:
             self.idle_elapsed = idle_elapsed
             self.idle_frame = idle_frame
 
-    def draw(self, screen, ground_position, walking):
-        center_x = round(ground_position[0])
-        center_y = round(ground_position[1])
+    def current_sprite(self, walking):
+        """Return the sprite and its anchor for the frame being shown."""
+        till_frame = getattr(self, "till_frame", None)
+        if till_frame is not None:
+            sprite = self.attack_sprites[
+                getattr(self, "till_direction_row", self.direction_row)
+            ][till_frame]
+            return sprite, self.attack_anchor
         if self.attack_frame is not None:
             sprite = self.attack_sprites[self.attack_direction_row][
                 self.attack_frame
             ]
-            anchor_x, anchor_y = self.attack_anchor
-        elif walking:
+            return sprite, self.attack_anchor
+        if walking:
             sprite = self.walk_sprites[self.direction_row][
                 self.animation_frame
             ]
-            anchor_x, anchor_y = self.walk_anchor
-        else:
-            sprite = self.idle_sprites[self.direction_row][self.idle_frame]
-            anchor_x, anchor_y = self.idle_anchor
+            return sprite, self.walk_anchor
+        sprite = self.idle_sprites[self.direction_row][self.idle_frame]
+        return sprite, self.idle_anchor
+
+    def get_rect(self, ground_position, walking=False):
+        sprite, (anchor_x, anchor_y) = self.current_sprite(walking)
+        return sprite.get_rect(
+            topleft=(
+                round(ground_position[0]) - anchor_x,
+                round(ground_position[1]) - anchor_y,
+            )
+        )
+
+    def draw(self, screen, ground_position, walking):
+        center_x = round(ground_position[0])
+        center_y = round(ground_position[1])
+        sprite, (anchor_x, anchor_y) = self.current_sprite(walking)
         screen.blit(sprite, (center_x - anchor_x, center_y - anchor_y))

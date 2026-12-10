@@ -6,6 +6,7 @@ from pathlib import Path
 import pygame
 
 from obj.fence.fence import FENCE_VARIANTS
+from obj.house.house import HOUSE_VARIANTS
 from obj.tent.tent import TENT_VARIANTS
 
 
@@ -16,9 +17,22 @@ WORLD_VERSION = 1
 OUTDOOR_ATLAS_ASSET = "assets/tiles/outdoor.png"
 OUTDOOR_ATLAS_WIDTH = 1601
 OUTDOOR_ATLAS_HEIGHT = 4768
+OUTDOOR_2_ATLAS_ASSET = "assets/tiles/outdoor_2.png"
+OUTDOOR_2_ATLAS_WIDTH = 800
+OUTDOOR_2_ATLAS_HEIGHT = 2959
 OUTDOOR_TILE_WIDTH = 160
 OUTDOOR_TILE_HEIGHT = 80
-SUPPORTED_WORLD_OBJECTS = frozenset(FENCE_VARIANTS) | frozenset(TENT_VARIANTS)
+ATLAS_SIZES = {
+    OUTDOOR_ATLAS_ASSET: (OUTDOOR_ATLAS_WIDTH, OUTDOOR_ATLAS_HEIGHT),
+    OUTDOOR_2_ATLAS_ASSET: (OUTDOOR_2_ATLAS_WIDTH, OUTDOOR_2_ATLAS_HEIGHT),
+}
+PLAYER_TENT_OBJECT = "player_tent"
+SUPPORTED_WORLD_OBJECTS = (
+    frozenset(FENCE_VARIANTS)
+    | frozenset(TENT_VARIANTS)
+    | frozenset(HOUSE_VARIANTS)
+    | {PLAYER_TENT_OBJECT}
+)
 
 GRID_WIDTH = 40
 GRID_HEIGHT = 24
@@ -82,8 +96,12 @@ def validate_tile_reference(tile_reference):
         "rect",
     }:
         raise ValueError("Tile reference must be an asset path or atlas crop.")
-    if tile_reference["asset"] != OUTDOOR_ATLAS_ASSET:
-        raise ValueError(f"Atlas crops must use {OUTDOOR_ATLAS_ASSET}.")
+    atlas_size = ATLAS_SIZES.get(tile_reference["asset"])
+    if atlas_size is None:
+        raise ValueError(
+            "Atlas crops must use one of: " + ", ".join(ATLAS_SIZES) + "."
+        )
+    atlas_width, atlas_height = atlas_size
 
     rect = tile_reference["rect"]
     if (
@@ -101,8 +119,8 @@ def validate_tile_reference(tile_reference):
         or height != OUTDOOR_TILE_HEIGHT
         or x % OUTDOOR_TILE_WIDTH
         or y % OUTDOOR_TILE_HEIGHT
-        or x + width > OUTDOOR_ATLAS_WIDTH
-        or y + height > OUTDOOR_ATLAS_HEIGHT
+        or x + width > atlas_width
+        or y + height > atlas_height
     ):
         raise ValueError("Atlas crop rectangle is outside the outdoor tile grid.")
     resolve_tile_path(tile_reference["asset"])

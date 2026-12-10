@@ -2,6 +2,252 @@
 
 All notable changes to this project will be documented here.
 
+## [0.1.17] - December 10, 2026
+
+### Added
+
+- **Sowing spinach seeds**
+  - With the spinach seeds readied on the belt, clicking an adjacent tilled
+    tile plants them there (`main.py`). Only already-tilled soil can take a
+    seed, a patch can be sown once, and each planting spends one seed; running
+    out stows the empty stack (`obj/hud/hud.py`).
+  - Added `assets/tiles/settlement/seeded_0.png`, the furrowed ground with
+    pale seeds resting in its rows, painted by `tools/make_seeded_soil.py`. A
+    sown tile draws this art instead of plain tilled soil.
+
+## [0.1.16] - December 10, 2026
+
+### Added
+
+- **Moving pack items onto the belt**
+  - Click an item in the INV pack to move it onto the belt. With a belt slot
+    readied first, the pack item takes that slot and the item it held (such as
+    the hoe) swaps back into the pack (`obj/hud/hud.py`).
+  - With no slot readied, pack items fill the first empty belt slot; a full
+    belt refuses the move with a log message. Pack items now highlight under
+    the cursor, and their loot-card icons are loaded into belt-ready art.
+
+## [0.1.15] - December 10, 2026
+
+### Added
+
+- **Tilling soil**
+  - With the hoe readied from the belt, clicking an adjacent grass or dirt
+    tile plays a hoe swing and turns that tile into tilled, furrowed ground
+    (`main.py`, `animation/char/player.py`). The sheet has no dedicated hoe
+    animation, so the existing attack swing is reused at a slower rate.
+  - Added `assets/tiles/settlement/tilled_0.png`, a furrowed variant of the
+    settlement dirt tile painted by `tools/make_tilled_soil.py`. Tilled tiles
+    live in memory only; `world.json` is not rewritten.
+
+## [0.1.14] - December 10, 2026
+
+### Added
+
+- **HUD belt slots**
+  - The eight item slots painted along the top of the HUD are now live. Hover
+    a slot for an item tooltip, and click an occupied slot to ready its item,
+    with a gold selection frame and a message in the log. Click it again to
+    stow it (`obj/hud/hud.py`).
+  - Added a hoe item to the first belt slot, using a transparent icon cut from
+    `assets/HUD/hoe.jpeg` (`assets/HUD/hoe.png`).
+
+## [0.1.13] - December 9, 2026
+
+### Added
+
+- **HUD**
+  - Added the bottom control panel from `assets/HUD/hud.png`, with live
+    health and mana globes, a scrolling combat message well, and hover
+    tooltips that read the player's current values (`obj/hud/hud.py`).
+  - The CHAR, QUESTS, MAP, INV, SPELLS, and MENU buttons now open panels: a
+    character sheet, quest log, minimap, inventory grid, spellbook, and a
+    pause menu with Resume and Quit (`obj/hud/hud.py`).
+  - The HUD consumes its own clicks so the warrior no longer walks when the
+    player clicks a button, and standing over the panel clears the world tile
+    highlight (`main.py`).
+  - Melee swings now spend a little mana, which regenerates over time, so the
+    globes track the character's resources (`obj/player/player.py`).
+
+## [0.1.12] - December 9, 2026
+
+### Fixed
+
+- **Cottage interior**
+  - Set the hearth against the back wall close to the room's corner but off the
+    corner tile itself, so its chimney no longer reads as a stone block wedged
+    into the wall trim and it no longer floats away from the corner. The
+    firewood stack sits beside it and the pots moved down the left wall, clear
+    of its chimney (`obj/house/interior.py`).
+  - Dropped the bed one tile down the room, so it stands a little out from the
+    wall base instead of crowding it (`obj/house/interior.py`).
+
+## [0.1.11] - December 8, 2026
+
+### Fixed
+
+- **Cottage interior walls**
+  - Rebuilt each wall as one continuous run (`obj/interior/walls.py`) instead
+    of butting the sheet's wall panels together. The plain-board face, stone
+    base, and top rail are cut out of the concept art, levelled, and replayed
+    column by column down the floor's isometric edge, so the walls no longer
+    read as separate boards with a post every couple of tiles.
+  - Made the walls 132 pixels tall instead of 75, so they stand above the
+    84-pixel warrior and the hearth instead of looking like a waist-high fence
+    around the planks.
+  - Both walls now start at the room's top corner and follow the floor's outer
+    edges, which closes the corner and stops the wall bases from overhanging
+    the floor.
+  - The window is cropped from the sheet's window panel and stamped once onto
+    each wall; it previously arrived as one of the repeating wall panels.
+
+## [0.1.10] - December 8, 2026
+
+### Changed
+
+- **Cottage interior**
+  - Added visible timber walls: the room's two far edges are now dressed with
+    the plank, window, and plaster wall panels cropped from
+    `assets/village_obj/interrior.png` (`obj/interior/walls.py`), and the front
+    edge stays open as a cut-away room.
+  - The open front edge gets the sheet's plank door, standing at the doorway
+    tile; the door side has no wall behind it.
+  - Tidied the furniture layout: bed and chest line the back wall without
+    overlapping, and the table, stool, pots, and barrel sit clear of the
+    doorway path.
+
+### Fixed
+
+- **Cottage interior**
+  - Wall panels are now scaled to the edge span they stand on, so they meet
+    flush instead of overlapping and doubling their end posts into a
+    stair-stepped wall; the left wall also starts at the back corner so the
+    two walls join instead of leaving it open.
+  - The hearth's chimney now stands clear of the wall trim instead of ending
+    flush with it, where it read as a stone block wedged into the corner.
+
+## [0.1.9] - December 8, 2026
+
+### Changed
+
+- **Cottage interior**
+  - Rebuilt the room from the furnished-house concept art
+    (`assets/village_obj/interrior.png`): the floor now uses that sheet's plank
+    diamonds, and the room is furnished with its hearth, firewood, bed, chest,
+    table, stool, pots, and barrel.
+  - Added one module per furnishing under `obj/interior/` (`bed.py`,
+    `hearth.py`, `chest.py`, `table.py`, `stool.py`, `pots.py`, `barrel.py`,
+    `firewood.py`) on a shared `prop.py` sprite loader, so the room's contents
+    are declared as a short placement list instead of inline sprite crops.
+  - Removed the old room contents: the invisible tile props (crates, barrel,
+    pots, firewood) that blocked tiles without drawing anything, the
+    `village2.png` feast table, item table, stool, and shelf crops, and the
+    dirt doorstep patch that read as a hole in the floor.
+  - Added `tools/make_interior_tiles.py`, which crops the four plank floor
+    diamonds out of the concept sheet into
+    `assets/tiles/settlement/interior_floor_0..3.png`.
+
+## [0.1.8] - December 7, 2026
+
+### Added
+
+- **Cottage interiors**
+  - The doorway on each cottage's front wall is now walkable. Stepping onto it
+    switches the game to a furnished room inside: plank floor, timber walls, a
+    bed, table, chest, and rug, plus crates, a barrel, pots, and firewood.
+  - The doorway at the front of the room leads back out to the cottage's
+    doorstep, keeping the outdoor world exactly as it was left.
+
+## [0.1.7] - December 7, 2026
+
+### Changed
+
+- **Settlement houses**
+  - Extended the cottage collision footprint by one tile row at the front-left, where the drawn wall base overhangs the 5 x 5 block, so the player can no longer walk into that wall.
+
+- **Settlement fence**
+  - Removed the inner fence ring around the cottage and camp, leaving the map border fence that frames the world.
+  - Fences no longer fade near the warrior. A boundary fence the player has walked behind (inside the fence) is now drawn over the player at full opacity, so the player no longer ghosts through it; a fence the player stands in front of stays behind the sprite like any other normal prop.
+
+## [0.1.6] - December 7, 2026
+
+### Changed
+
+- **Settlement houses**
+  - Removed the four houses scattered across the wilderness, leaving only the two cottages inside the fence.
+  - The cottage collision footprint now matches the drawn walls (4 x 4 tiles instead of 2 x 2), so the player can no longer walk through a house. The two remaining houses were re-anchored so their sprites stay in the same place while their footprints grow up and to the left.
+
+## [0.1.5] - December 7, 2026
+
+### Changed
+
+- **House sprite**
+  - Replaced the three inaccurate atlas-crop house variants (stone, wood, and
+    thatched wall pieces cut out of `outdoor_extra_clean.png`) with one intact
+    timber cottage built from `assets/village_obj/proper house.jfif`.
+  - Added `tools/make_house_sprite.py`, which removes the render's black
+    backdrop, keeps the building's shaded gaps solid instead of punching holes
+    in the walls, trims the empty border, and saves
+    `assets/village_obj/proper_house.png` with transparency.
+  - Enlarged the cottage to 224 x 163 pixels while keeping its 2 x 2 tile
+    footprint and ground anchoring, so it reads as a real building next to the
+    fences, tents, and warrior instead of a small wall fragment.
+  - Renamed the world object to `house` and updated `world.json`, the world
+    editor palette, and the settlement tests to match.
+
+## [0.1.4] - December 6, 2026
+
+### Fixed
+
+- **Player tent/house rendering**
+  - Rescaled the hut from the oversized 0.72 factor to 0.6 and tightened its
+    atlas crop to the sprite's real bounds, so it sits at the same scale as the
+    fences and camp props instead of towering over the settlement.
+  - Entering the hut now fades the thatched exterior out while the furnished
+    interior fades in, replacing the old semi-transparent "see-through roof"
+    look with a clean step inside.
+  - Scaled the interior sprite to the hut's width so the shelves, jars, and
+    table line up with the building instead of floating inside it.
+  - The world editor now draws the hut solid so its preview matches gameplay.
+  - The thatched cottage now stands on a proper 2 x 2 isometric footprint
+    instead of a single tile: its walls meet the ground at the footprint's
+    front corner, so it no longer hovers over the grass, and it blocks and
+    sorts in front of/behind the player across that whole footprint in both
+    the game and the editor.
+  - Rebuilt the `house` object's sprite from the ruined, gutted hut crop into an
+    intact thatched cottage with walls, a door, a window, and a shadow, so the
+    settlement's house reads as a house instead of a pile of planks.
+
+## [0.1.3] - December 6, 2026
+
+### Changed
+
+- **Settlement layout redesign**
+  - Replaced the patchwork of mixed atlas and settlement tiles in the fenced yard with a single dirt ground, so the base no longer reads as visual noise.
+  - Added a cobblestone plaza and a cross-shaped street that leads from the fence gate past the campfire to the player tent.
+  - Organized the camp into clear zones: a back row with the player tent and sleeping tents, a central campfire plaza, side storage, and a practice-dummy training area beside the gate.
+  - Spaced out tents, crates, barrels, pots, and supply stacks to stop their sprites from piling up.
+  - Opened the fence gate with posts on both sides so the player can walk in and out of the yard, and extended the gate's dirt road to the map edge.
+  - Replaced the dense tree wall with a natural forest ring that frames the settlement and keeps the fence and gate readable.
+
+## [0.1.2] - December 5, 2026
+
+### Added
+
+- **Enterable player tent**
+  - Added a player tent to the settlement using the hut and furnished interior sprites from `assets/village_obj/village2.png`.
+  - The tent is walkable; while the player is inside, its thatched roof fades to reveal shelves, jars, baskets, and a table, with the player drawn inside.
+  - Registered the `player_tent` object for saving, loading, gameplay, and world-editor placement.
+
+- **Outdoor 2 tile atlas**
+  - Added `assets/tiles/outdoor_2.png` as a second searchable atlas in the world-editor palette.
+  - Used its dirt tiles to surface the expanded settlement yard.
+
+### Changed
+
+- Enlarged the fenced settlement yard from 12 x 9 to 20 x 12 tiles and rearranged the camp props, trees, and cobblestone paths so the base feels less cramped.
+- Updated the README controls and editor notes for the enterable tent and the new tile atlas.
+
 ## [0.1.1] - December 5, 2026
 
 ### Added

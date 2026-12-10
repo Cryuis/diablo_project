@@ -6,6 +6,12 @@ from animation.char.player import PlayerAnimation
 
 
 WALK_SPEED = 105.0
+MAX_HEALTH = 100
+MAX_MANA = 100
+HEALTH_REGEN_PER_SECOND = 1.5
+MANA_REGEN_PER_SECOND = 8.0
+ATTACK_MANA_COST = 4.0
+MELEE_DAMAGE = 10
 
 
 class Player:
@@ -16,10 +22,32 @@ class Player:
         self.half_tile_height = tile_height // 2
         self.animation = PlayerAnimation(tile_width, tile_height)
 
+        self.max_health = MAX_HEALTH
+        self.health = float(MAX_HEALTH)
+        self.max_mana = MAX_MANA
+        self.mana = float(MAX_MANA)
+        self.level = 1
+        self.gold = 0
+        self.experience = 0
+        self.damage_text = f"{MELEE_DAMAGE} - {MELEE_DAMAGE}"
+
         self.move_start = None
         self.move_target = None
         self.move_elapsed = 0.0
         self.move_duration = 0.0
+
+    def update_resources(self, delta_seconds):
+        self.health = min(
+            self.max_health,
+            self.health + HEALTH_REGEN_PER_SECOND * delta_seconds,
+        )
+        self.mana = min(
+            self.max_mana,
+            self.mana + MANA_REGEN_PER_SECOND * delta_seconds,
+        )
+
+    def spend_mana(self, amount):
+        self.mana = max(0.0, self.mana - amount)
 
     def move_to(self, destination):
         target_x, target_y = destination
@@ -46,7 +74,10 @@ class Player:
     def step_movement(self, delta_seconds, continue_walking=False):
         if self.move_target is None:
             return 0.0
-        if getattr(self.animation, "attack_frame", None) is not None:
+        if (
+            getattr(self.animation, "attack_frame", None) is not None
+            or getattr(self.animation, "till_frame", None) is not None
+        ):
             return 0.0
 
         previous_screen_x = (self.x - self.y) * self.half_tile_width
@@ -80,6 +111,15 @@ class Player:
 
     def attack(self, delta_x, delta_y):
         self.animation.start_attack(delta_x, delta_y)
+
+    def till(self, delta_x, delta_y):
+        self.animation.start_till(delta_x, delta_y)
+
+    def get_rect(self, ground_position):
+        return self.animation.get_rect(
+            ground_position,
+            walking=self.move_target is not None,
+        )
 
     def draw(self, screen, ground_position):
         self.animation.draw(
