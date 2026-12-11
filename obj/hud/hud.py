@@ -42,10 +42,14 @@ ITEM_SLOT_SIZE = (27, 28)
 ITEM_SLOT_PITCH = 29
 ITEM_SLOT_COUNT = 8
 HOE_ICON_PATH = Path(__file__).resolve().parents[2] / "assets/HUD/hoe.png"
+AXE_ICON_PATH = Path(__file__).resolve().parents[2] / "assets/HUD/axe.png"
 DATE_IMAGE_PATH = Path(__file__).resolve().parents[2] / "assets/HUD/date.png"
 DATE_PANEL_PATH = DATE_IMAGE_PATH
 DATE_HUD_PATH = DATE_IMAGE_PATH
 TIME_HUD_IMAGE_PATH = DATE_IMAGE_PATH
+# Extra scale factor applied to the date/day HUD so it reads a little
+# smaller than the main HUD panel while keeping the same layout.
+DATE_HUD_SCALE_FACTOR = 0.75
 HUD_DIR = Path(__file__).resolve().parents[2] / "assets" / "HUD"
 
 # Season names in calendar order; the four recessed circles along the bottom
@@ -131,14 +135,16 @@ class Hud:
         self.date_hud = None
         self.time_image = None
         self.date_original_size = None
-        self.date_scale = self.scale
+        self.date_scale = self.scale * DATE_HUD_SCALE_FACTOR
         try:
             _date_original = pygame.image.load(str(DATE_IMAGE_PATH)).convert_alpha()
         except (pygame.error, FileNotFoundError, OSError):
             _date_original = None
         _date_image = _date_original
         if _date_image is not None:
-            target_width = round(_date_image.get_width() * self.scale)
+            target_width = round(
+                _date_image.get_width() * self.scale * DATE_HUD_SCALE_FACTOR
+            )
             max_width = max(1, screen.get_width() - round(24 * self.scale))
             if target_width > max_width:
                 target_width = max_width
@@ -202,7 +208,7 @@ class Hud:
         )
         self.time_font = pygame.font.SysFont(
             "georgia",
-            max(9, round(10 * self.scale)),
+            max(9, round(10 * self.date_scale)),
         )
 
         self.messages = []
@@ -221,6 +227,15 @@ class Hud:
             "name": "Hoe",
             "description": "An iron hoe. Good for working the soil.",
             "icon": pygame.image.load(str(HOE_ICON_PATH)).convert_alpha(),
+        }
+        try:
+            _axe_icon = pygame.image.load(str(AXE_ICON_PATH)).convert_alpha()
+        except (pygame.error, FileNotFoundError, OSError):
+            _axe_icon = None
+        self.item_slots[1] = {
+            "name": "Axe",
+            "description": "A hand axe. Good for chopping trees.",
+            "icon": _axe_icon if _axe_icon is not None else AXE_ICON_PATH,
         }
         self.quit_requested = False
         self._panel_buttons = []
@@ -352,7 +367,7 @@ class Hud:
             "icon": item.get("icon"),
             "count": item.get("count", 1),
         }
-        if isinstance(belt_item["icon"], str):
+        if isinstance(belt_item["icon"], (str, Path)):
             belt_item["icon"] = loot_icon(belt_item["icon"])
         return belt_item
 
@@ -401,6 +416,14 @@ class Hud:
                 "count": item.get("count", 1),
             }
         )
+
+    def add_to_inventory(self, item):
+        """Public helper for adding loot gathered in the world."""
+        self._add_to_inventory(item)
+        return item
+
+    def add_item(self, item):
+        return self.add_to_inventory(item)
 
     def selected_item(self):
         if self.selected_slot is None:
@@ -586,8 +609,8 @@ class Hud:
         self.current_season_icon = self.season_icon
         if image is not None:
             width, height = image.get_size()
-            x = screen.get_width() - width - round(12 * self.scale)
-            y = round(12 * self.scale)
+            x = screen.get_width() - width - round(12 * self.date_scale)
+            y = round(12 * self.date_scale)
             screen.blit(image, (x, y))
             # Paint the season logos into the four recessed circles along the
             # bottom of the panel; the current season's logo is highlighted.
@@ -599,31 +622,31 @@ class Hud:
             # place each text line in its own slot instead of stacking them
             # over the whole panel.
             left_slot = pygame.Rect(
-                x + round(124 * self.scale),
-                y + round(26 * self.scale),
-                round(117 * self.scale),
-                round(39 * self.scale),
+                x + round(124 * self.date_scale),
+                y + round(26 * self.date_scale),
+                round(117 * self.date_scale),
+                round(39 * self.date_scale),
             )
             right_slot = pygame.Rect(
-                x + round(255 * self.scale),
-                y + round(22 * self.scale),
-                round(118 * self.scale),
-                round(44 * self.scale),
+                x + round(255 * self.date_scale),
+                y + round(22 * self.date_scale),
+                round(118 * self.date_scale),
+                round(44 * self.date_scale),
             )
             for slot, surface in zip(
                 (left_slot, right_slot), surfaces
             ):
                 screen.blit(surface, surface.get_rect(center=slot.center))
             return
-        padding = round(8 * self.scale)
+        padding = round(8 * self.date_scale)
         width = max(s.get_width() for s in surfaces) + padding * 2
         height = (
             sum(s.get_height() for s in surfaces)
             + padding * 2
             + (len(surfaces) - 1) * 2
         )
-        x = screen.get_width() - width - round(12 * self.scale)
-        y = round(12 * self.scale)
+        x = screen.get_width() - width - round(12 * self.date_scale)
+        y = round(12 * self.date_scale)
         panel = pygame.Rect(x, y, width, height)
         bg = pygame.Surface(panel.size, pygame.SRCALPHA)
         bg.fill((12, 9, 7, 190))
@@ -804,6 +827,8 @@ class Hud:
             screen.blit(icon, icon.get_rect(center=rect.center))
 
     def _slot_icon(self, icon, rect):
+        if isinstance(icon, (str, Path)):
+            icon = loot_icon(icon)
         scale = self.scale
         max_width = max(1, rect.width - round(6 * scale))
         max_height = max(1, rect.height - round(6 * scale))

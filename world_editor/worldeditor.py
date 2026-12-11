@@ -347,6 +347,31 @@ class WorldEditor:
                 if (grid_x, grid_y) in collision_tiles(anchor_x, anchor_y):
                     tile["object"] = None
 
+    def house_placement_is_clear(self, grid_x, grid_y):
+        """Return whether a cottage can fit without covering another object."""
+        footprint = set(collision_tiles(grid_x, grid_y))
+        for anchor_y, row in enumerate(self.world["tiles"]):
+            for anchor_x, tile in enumerate(row):
+                world_object = tile.get("object")
+                if world_object is None or (anchor_x, anchor_y) == (grid_x, grid_y):
+                    continue
+                if world_object in HOUSE_VARIANTS:
+                    if footprint.intersection(
+                        collision_tiles(anchor_x, anchor_y)
+                    ):
+                        return False
+                elif (anchor_x, anchor_y) in footprint:
+                    return False
+
+        return all(
+            (tile_x, tile_y) == (grid_x, grid_y)
+            or not (
+                self.world["tiles"][tile_y][tile_x]["tree"]
+                or self.world["tiles"][tile_y][tile_x]["practice_dummy"]
+            )
+            for tile_x, tile_y in footprint
+        )
+
     def paint_tile(self, location):
         if location is None or self.selected_index is None:
             return
@@ -355,7 +380,11 @@ class WorldEditor:
         if selected["layer"] == "object" and selected["asset"] in HOUSE_VARIANTS:
             for tile_x, tile_y in collision_tiles(grid_x, grid_y):
                 if not (0 <= tile_x < GRID_WIDTH and 0 <= tile_y < GRID_HEIGHT):
+                    self.status = "House does not fit inside the map."
                     return
+            if not self.house_placement_is_clear(grid_x, grid_y):
+                self.status = "Clear the house footprint before placing it."
+                return
         if selected["layer"] in ("tree", "practice_dummy", "object"):
             self.clear_footprint_objects_at(grid_x, grid_y)
         tile = self.world["tiles"][grid_y][grid_x]
@@ -727,6 +756,11 @@ class WorldEditor:
             while running:
                 delta_seconds = min(self.clock.tick(60) / 1000.0, 0.05)
                 self.practice_dummy.update(delta_seconds)
+                tree = getattr(self, "tree", None)
+                if tree is not None:
+                    updater = getattr(tree, "update", None)
+                    if callable(updater):
+                        updater(delta_seconds)
                 for event in pygame.event.get():
                     running = self.handle_event(event) and running
                 self.draw()

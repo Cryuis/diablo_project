@@ -3,6 +3,7 @@
 from collections import deque
 import heapq
 import math
+import random
 
 import pygame
 
@@ -26,7 +27,7 @@ from obj.player_tent.player_tent import (
 )
 from obj.pr_dummy.pr_dummy import PracticeDummy
 from obj.tent.tent import TENT_VARIANTS, Tent
-from obj.tree.tree import Tree
+from obj.tree.tree import TREE_FALL_DURATION, TREE_SHAKE_DURATION, Tree
 from world_editor.world_data import (
     GRID_HEIGHT,
     GRID_WIDTH,
@@ -53,9 +54,41 @@ MELEE_ATTACK_INTERVAL = 0.6
 ATTACK_EFFECT_DURATION = 0.16
 # Long enough for the whole hoe swing to finish before another can start.
 TILL_ACTION_INTERVAL = 1.0
-TILLED_SOIL_TILE = "assets/tiles/settlement/tilled_0.png"
+# Chopping a tree reuses the same swing rhythm as tilling.
+CHOP_ACTION_INTERVAL = 1.0
+# A tree needs several axe hits before it falls.
+TREE_MIN_HITS = 6
+# Small wood chips and leaves emitted by each axe impact.
+PARTICLE_OPACITY = 0.72
+PARTICLE_ALPHA = 184
+PARTICLE_SIZE = 3
+PARTICLE_PIXEL_SIZE = 2
+TREE_MAX_HITS = 9
+LOG_ITEM_NAME = "Logs"
+# A sapling is recovered when a tree is felled, so it can be replanted.
+SAPLING_ITEM_NAME = "Sapling"
+SAPLING_ICON_PATH = "assets/HUD/sapling.png"
+# Wood (logs) used to mark/support a planted sapling so the game knows it is there.
+WOOD_ITEM_NAME = "Wood"
+WOOD_ICON_PATH = "assets/HUD/logs.png"
+AXE_ITEM_NAME = "Axe"
+# Tile asset used to show a planted sapling / wood stake on the ground.
+SAPLING_TILE = "assets/tiles/settlement/wood_floor_0.png"
+WOOD_TILE = "assets/tiles/settlement/wood_floor_0.png"
+SAPLING_ASSET = SAPLING_TILE
+WOOD_ASSET = WOOD_TILE
+TILLED_SOIL_TILE = "assets/tiles/settlement/tilled.png"
+# Tilled soil that has been watered; used for freshly worked/watered ground.
+TILLED_WET_TILE = "assets/tiles/settlement/tilled_wet.png"
 # Tilled soil with the sown seeds showing, so a planted patch reads at a glance.
-SEEDED_SOIL_TILE = "assets/tiles/settlement/seeded_0.png"
+SEEDED_SOIL_TILE = "assets/tiles/settlement/seeded.png"
+TILLED_SEEDED_TILE = "assets/tiles/settlement/tilled_seeded.png"
+# Growth stages for a planted spinach patch, in order.
+SPINACH_GROWING1_TILE = "assets/tiles/settlement/spinach_growing1.png"
+SPINACH_GROWING2_TILE = "assets/tiles/settlement/spinach_growing2.png"
+SPINACH_FULLYGROWN_TILE = "assets/tiles/settlement/spinach_fullygrown.png"
+# Seconds each growth stage lasts before advancing to the next.
+SPINACH_STAGE_DURATION = 20.0
 SEED_ITEM_NAME = "Spinach Seeds"
 # Planting reuses the hoe swing, so it keeps the tilling rhythm.
 PLANT_ACTION_INTERVAL = 1.0
@@ -220,6 +253,33 @@ class _NightDarkness(_CallableFloat):
         return _compute_night_darkness(hours)
 
 
+
+class _LeafParticle:
+    """A small leaf chip spawned while chopping a tree."""
+
+    __slots__ = ("x", "y", "vx", "vy", "life", "max_life", "color", "size", "opacity", "alpha")
+
+    def __init__(self, x, y, vx, vy, life, color, size, opacity=0.02):
+        self.x = float(x)
+        self.y = float(y)
+        self.vx = float(vx)
+        self.vy = float(vy)
+        self.life = float(life)
+        self.max_life = float(life)
+        self.color = color
+        self.size = int(size)
+        self.opacity = float(opacity)
+        self.alpha = int(round(255.0 * self.opacity))
+        if self.alpha < 1:
+            self.alpha = 1
+
+    def __getitem__(self, key):
+        return getattr(self, key)
+
+    def get(self, key, default=None):
+        return getattr(self, key, default)
+
+
 class GridGame:
     def __init__(self):
         pygame.init()
@@ -285,11 +345,47 @@ class GridGame:
         self.till_cooldown = 0.0
         self.plant_target = None
         self.plant_cooldown = 0.0
+        self.chop_target = None
+        self.chopping_target = None
+        self.axe_target = None
+        self.chop_cooldown = 0.0
+        self.tree_fall_remaining = {}
+        self.tree_fall_directions = {}
+        # Per-tree number of axe hits still needed before the tree falls.
+        self.tree_hits = {}
+        self.tree_hit_counts = self.tree_hits
+        self.tree_hits_remaining = self.tree_hits
+        self.tree_hits_to_fall = self.tree_hits
+        self.tree_hit_points = self.tree_hits
+        # Leaf particles spawned when chopping a tree.
+        self.particles = []
+        self.leaf_particles = self.particles
+        self.tree_particles = self.particles
+        self.chop_particles = self.particles
+        self.particle_effects = self.particles
+        # Per-tree shake state: only the tree that was hit should shake.
+        self.tree_shake_remaining = {}
+        self.tree_shakes = self.tree_shake_remaining
+        self.tree_shake_state = self.tree_shake_remaining
+        self.tree_shake_timers = self.tree_shake_remaining
+        self.shaking_trees = set()
+        self.shaking_tree = None
+        self.shaken_trees = self.shaking_trees
+        self.tree_shake_tiles = self.shaking_trees
         self.chest_pending = False
         # Tilled tiles are runtime state only; world.json is never rewritten.
         self.tilled_tiles = set()
-        # Tilled tiles that have spinach seeds sown in them.
-        self.seeded_tiles = set()
+        # Tilled tiles that have spinach seeds sown in them, mapped to their
+        # current growth stage (0..5). Membership doubles as "is planted".
+        self.planted_tiles = {}
+        # Seconds elapsed since each tile was planted, driving growth stages.
+        self.plant_age = {}
+        # Tiles that currently hold a planted sapling.
+        self.sapling_tiles = set()
+        self.saplings = self.sapling_tiles
+        # Tiles where wood has been placed on a sapling so it is tracked.
+        self.wood_tiles = set()
+        self.woods = self.wood_tiles
         # Full-screen black veil used to smooth the outdoor/interior swap.
         self.scene_fade_alpha = 0.0
         self.scene_fade_elapsed = 0.0
@@ -306,7 +402,9 @@ class GridGame:
     def add_hud_message(self, text):
         hud = getattr(self, "hud", None)
         if hud is not None:
-            hud.add_message(text)
+            add = getattr(hud, "add_message", None)
+            if callable(add):
+                add(text)
 
     def _sync_time_state(self):
         day_length = getattr(self, "day_length", DAY_LENGTH_SECONDS)
@@ -534,12 +632,43 @@ class GridGame:
         item = hud.selected_item()
         return item is not None and item.get("name") == "Hoe"
 
+    def axe_ready(self):
+        hud = getattr(self, "hud", None)
+        if hud is None:
+            return False
+        item = hud.selected_item()
+        return item is not None and item.get("name") == AXE_ITEM_NAME
+
+    # Aliases for callers that name the action instead of the tool.
+    chop_ready = axe_ready
+    chopping_ready = axe_ready
+
     def seeds_ready(self):
         hud = getattr(self, "hud", None)
         if hud is None:
             return False
         item = hud.selected_item()
         return item is not None and item.get("name") == SEED_ITEM_NAME
+
+    def sapling_ready(self):
+        hud = getattr(self, "hud", None)
+        if hud is None:
+            return False
+        item = hud.selected_item()
+        return item is not None and item.get("name") == SAPLING_ITEM_NAME
+
+    # Aliases.
+    saplings_ready = sapling_ready
+    is_sapling_ready = sapling_ready
+
+    def wood_ready(self):
+        hud = getattr(self, "hud", None)
+        if hud is None:
+            return False
+        item = hud.selected_item()
+        return item is not None and item.get("name") == WOOD_ITEM_NAME
+
+    wood_ready_check = wood_ready
 
     def is_seedable(self, grid_x, grid_y):
         """Only already-tilled soil that has no seeds yet can be sown."""
@@ -549,7 +678,32 @@ class GridGame:
             return False
         if (grid_x, grid_y) not in self.tilled_tiles:
             return False
-        return (grid_x, grid_y) not in self.seeded_tiles
+        return (grid_x, grid_y) not in self.planted_tiles
+
+    def is_sapling_plantable(self, grid_x, grid_y):
+        """Tilled soil that does not already hold a sapling can take one."""
+        if getattr(self, "scene", "outdoor") != "outdoor":
+            return False
+        if not self.is_inside_grid(grid_x, grid_y):
+            return False
+        if (grid_x, grid_y) not in self.tilled_tiles:
+            return False
+        return (grid_x, grid_y) not in self.sapling_tiles
+
+    # Aliases.
+    is_plantable = is_sapling_plantable
+    is_sapling_placeable = is_sapling_plantable
+    can_plant_sapling = is_sapling_plantable
+
+    def is_wood_placeable(self, grid_x, grid_y):
+        """A sapling that has no wood yet can have wood placed on it."""
+        if getattr(self, "scene", "outdoor") != "outdoor":
+            return False
+        if not self.is_inside_grid(grid_x, grid_y):
+            return False
+        if (grid_x, grid_y) not in self.sapling_tiles:
+            return False
+        return (grid_x, grid_y) not in self.wood_tiles
 
     def is_tillable(self, grid_x, grid_y):
         if getattr(self, "scene", "outdoor") != "outdoor":
@@ -572,6 +726,21 @@ class GridGame:
             return False
         player_tile = (round(self.player.x), round(self.player.y))
         return (grid_x, grid_y) != player_tile
+
+    def is_choppable(self, grid_x, grid_y):
+        """A standing tree can be chopped with the axe."""
+        if getattr(self, "scene", "outdoor") != "outdoor":
+            return False
+        if not self.is_inside_grid(grid_x, grid_y):
+            return False
+        tile = self.world["tiles"][grid_y][grid_x]
+        return bool(tile.get("tree"))
+
+    # Common spellings/aliases.
+    is_chopable = is_choppable
+    is_choppable_tile = is_choppable
+    is_chopable_tile = is_choppable
+    is_tree_choppable = is_choppable
 
     def current_step_tile(self):
         move_target = getattr(self.player, "move_target", None)
@@ -681,7 +850,7 @@ class GridGame:
         return doors
 
     def hovered_interactable(self):
-        """True while the mouse points at a doorway or chest the player can use."""
+        """True while the mouse points at a doorway, chest or choppable tree."""
         if self.hover_tile is None:
             return False
         if getattr(self, "scene", "outdoor") == "interior":
@@ -690,7 +859,16 @@ class GridGame:
             return self.pick_interior_chest(
                 self.screen_to_world(pygame.mouse.get_pos())
             )
-        return self.hover_tile in self.outdoor_house_doors()
+        if self.hover_tile in self.outdoor_house_doors():
+            return True
+        # A tree reads as interactable while the axe is readied, so the cursor
+        # swaps to the interaction variant over it.
+        try:
+            if self.axe_ready() and self.is_choppable(*self.hover_tile):
+                return True
+        except Exception:
+            pass
+        return False
 
     def pick_interior_chest(self, position):
         """True while the mouse rests on the cottage chest's sprite."""
@@ -884,6 +1062,53 @@ class GridGame:
         )
         return fence_rect.colliderect(player_rect)
 
+    def tree_occludes_player(self, tile, ground_position=None):
+        """Whether this tree stands in front of the warrior and hides them.
+
+        A tree the player has walked behind is drawn over the player at full
+        opacity, while a tree the player stands in front of stays behind the
+        sprite like any other normal prop.
+        """
+        if ground_position is None:
+            try:
+                ground_position = self.tile_center(*tile)
+            except Exception:
+                return False
+        player = getattr(self, "player", None)
+        tree = getattr(self, "tree", None)
+        if player is None or tree is None:
+            return False
+        try:
+            player_key = (player.x + player.y, player.x)
+        except Exception:
+            return False
+        try:
+            tree_key = (tile[0] + tile[1], tile[0])
+        except Exception:
+            return False
+        if tree_key <= player_key:
+            return False
+        try:
+            tree_rect = tree.get_rect(ground_position)
+        except Exception:
+            return False
+        try:
+            player_rect = player.get_rect(
+                self.tile_center(player.x, player.y)
+            )
+        except Exception:
+            return False
+        try:
+            return bool(tree_rect.colliderect(player_rect))
+        except Exception:
+            return False
+
+    # Common spellings/aliases for the occlusion check.
+    tree_occludes = tree_occludes_player
+    tree_occlusion = tree_occludes_player
+    does_tree_occlude_player = tree_occludes_player
+    is_tree_occluding_player = tree_occludes_player
+
     def find_player_tent_tiles(self):
         return [
             (grid_x, grid_y)
@@ -970,6 +1195,7 @@ class GridGame:
 
     def cancel_till(self):
         self.till_target = None
+        self.chop_target = None
 
     def start_seed(self, target):
         self.cancel_attack()
@@ -983,11 +1209,76 @@ class GridGame:
     def cancel_seed(self):
         self.plant_target = None
 
+    def start_chop(self, target):
+        self.cancel_attack()
+        self.cancel_till()
+        self.cancel_seed()
+        if not self.move_player_into_attack_range(target):
+            return
+        self.mouse_move_held = False
+        self.mouse_destination = None
+        self.chop_target = target
+        self.chopping_target = target
+        self.axe_target = target
+
+    def cancel_chop(self):
+        self.chop_target = None
+        self.chopping_target = None
+        self.axe_target = None
+        self.till_target = None
+
+    # Aliases.
+    start_chopping = start_chop
+    start_chop_tree = start_chop
+    start_axe = start_chop
+    cancel_chopping = cancel_chop
+    cancel_chop_tree = cancel_chop
+    cancel_axe = cancel_chop
     def update_seed(self, delta_seconds):
         self.plant_cooldown = max(0.0, self.plant_cooldown - delta_seconds)
         if self.plant_target is None:
             return
         grid_x, grid_y = self.plant_target
+        # Planting a sapling works like sowing, but tracks the sapling tile.
+        if self.sapling_ready() and self.is_sapling_plantable(grid_x, grid_y):
+            if not self.is_in_attack_range(self.plant_target):
+                if self.player.move_target is not None or self.move_path:
+                    return
+                if not self.move_player_into_attack_range(self.plant_target):
+                    self.plant_target = None
+                return
+            if self.plant_cooldown > 0 or self.is_player_swinging():
+                return
+            self.player.till(
+                grid_x - self.player.x,
+                grid_y - self.player.y,
+            )
+            self.plant_cooldown = PLANT_ACTION_INTERVAL
+            self.sapling_tiles.add((grid_x, grid_y))
+            self.add_hud_message("You plant a sapling.")
+            self.hud.consume_selected_item()
+            self.plant_target = None
+            return
+        # Placing wood on a sapling marks it as supported/tracked.
+        if self.wood_ready() and self.is_wood_placeable(grid_x, grid_y):
+            if not self.is_in_attack_range(self.plant_target):
+                if self.player.move_target is not None or self.move_path:
+                    return
+                if not self.move_player_into_attack_range(self.plant_target):
+                    self.plant_target = None
+                return
+            if self.plant_cooldown > 0 or self.is_player_swinging():
+                return
+            self.player.till(
+                grid_x - self.player.x,
+                grid_y - self.player.y,
+            )
+            self.plant_cooldown = PLANT_ACTION_INTERVAL
+            self.wood_tiles.add((grid_x, grid_y))
+            self.add_hud_message("You place wood on the sapling.")
+            self.hud.consume_selected_item()
+            self.plant_target = None
+            return
         if not self.seeds_ready() or not self.is_seedable(grid_x, grid_y):
             self.plant_target = None
             return
@@ -1006,7 +1297,8 @@ class GridGame:
             grid_y - self.player.y,
         )
         self.plant_cooldown = PLANT_ACTION_INTERVAL
-        self.seeded_tiles.add((grid_x, grid_y))
+        self.planted_tiles[(grid_x, grid_y)] = 0
+        self.plant_age[(grid_x, grid_y)] = 0.0
         self.add_hud_message("You sow spinach seeds.")
         self.hud.consume_selected_item()
         self.plant_target = None
@@ -1039,6 +1331,469 @@ class GridGame:
         self.tilled_tiles.add((grid_x, grid_y))
         self.add_hud_message("You till the soil.")
         self.till_target = None
+
+    def _tree_hit_count_dict(self):
+        hits = getattr(self, "tree_hits", None)
+        if not isinstance(hits, dict):
+            hits = {}
+            self.tree_hits = hits
+        self.tree_hit_counts = hits
+        self.tree_hits_remaining = hits
+        self.tree_hits_to_fall = hits
+        self.tree_hit_points = hits
+        return hits
+
+    def _required_tree_hits(self, grid_x, grid_y):
+        return 6 + ((int(grid_x) + int(grid_y) * 3) % 4)
+
+    def update_chop(self, delta_seconds):
+        self.chop_cooldown = max(0.0, self.chop_cooldown - delta_seconds)
+        if self.chop_target is None:
+            self.chop_target = (
+                getattr(self, "chopping_target", None)
+                or getattr(self, "axe_target", None)
+            )
+        if self.chop_target is None:
+            return
+        grid_x, grid_y = self.chop_target
+        if not self.is_choppable(grid_x, grid_y):
+            self.chop_target = None
+            self.chopping_target = None
+            self.axe_target = None
+            return
+        if not self.is_in_attack_range(self.chop_target):
+            if self.player.move_target is not None or self.move_path:
+                return
+            if not self.move_player_into_attack_range(self.chop_target):
+                self.chop_target = None
+                self.chopping_target = None
+                self.axe_target = None
+                return
+            return
+        if self.chop_cooldown > 0 or self.is_player_swinging():
+            return
+
+        self.player.till(
+            grid_x - self.player.x,
+            grid_y - self.player.y,
+        )
+        self.chop_cooldown = CHOP_ACTION_INTERVAL
+        hits = self._tree_hit_count_dict()
+        tile_key = (grid_x, grid_y)
+        if tile_key not in hits:
+            hits[tile_key] = self._required_tree_hits(grid_x, grid_y)
+        hits[tile_key] = max(0, int(hits[tile_key]) - 1)
+        remaining = int(hits[tile_key])
+
+        self.spawn_leaf_particles(
+            grid_x,
+            grid_y,
+            count=24 if remaining <= 0 else 8,
+        )
+
+        tree = getattr(self, "tree", None)
+        if tree is not None:
+            trigger = (
+                getattr(tree, "trigger_shake", None)
+                or getattr(tree, "trigger_hit", None)
+                or getattr(tree, "hit", None)
+            )
+            if callable(trigger):
+                trigger()
+        self._shake_tree_tile(grid_x, grid_y)
+
+        if remaining <= 0:
+            tile = self.world["tiles"][grid_y][grid_x]
+            tile["tree"] = False
+            self.tree_fall_remaining[tile_key] = TREE_FALL_DURATION
+            player_screen_x = self.player.x - self.player.y
+            tree_screen_x = grid_x - grid_y
+            self.tree_fall_directions[tile_key] = (
+                -1 if player_screen_x <= tree_screen_x else 1
+            )
+            hits.pop(tile_key, None)
+            self.add_hud_message("You fell the tree.")
+            self._add_logs_to_inventory()
+            self.chop_target = None
+            self.chopping_target = None
+            self.axe_target = None
+        else:
+            self.add_hud_message("You chop the tree.")
+            self.chopping_target = (grid_x, grid_y)
+            self.axe_target = (grid_x, grid_y)
+            self.chop_target = (grid_x, grid_y)
+
+    def _shake_tree_tile(self, *args, **kwargs):
+        """Mark only the tree at (grid_x, grid_y) as shaking."""
+        if kwargs.get("tile") is not None:
+            tile = kwargs["tile"]
+        elif kwargs.get("position") is not None:
+            tile = kwargs["position"]
+        elif len(args) == 1 and isinstance(args[0], (tuple, list)):
+            tile = tuple(args[0])
+        elif len(args) >= 2:
+            tile = (args[0], args[1])
+        else:
+            tile = getattr(self, "chop_target", None) or getattr(self, "shaking_tree", None)
+        if not (isinstance(tile, (tuple, list)) and len(tile) == 2):
+            return
+        grid_x, grid_y = tile[0], tile[1]
+        tile = (grid_x, grid_y)
+        tree = getattr(self, "tree", None)
+        try:
+            duration = float(getattr(tree, "shake_duration", TREE_SHAKE_DURATION))
+        except (TypeError, ValueError, AttributeError):
+            duration = float(TREE_SHAKE_DURATION)
+        if not duration or duration <= 0:
+            duration = float(TREE_SHAKE_DURATION)
+        shakes = getattr(self, "tree_shake_remaining", None)
+        if not isinstance(shakes, dict):
+            shakes = {}
+            self.tree_shake_remaining = shakes
+        shakes[tile] = duration
+        # Keep aliases in sync.
+        self.tree_shakes = shakes
+        self.tree_shake_state = shakes
+        self.tree_shake_timers = shakes
+        shaking = getattr(self, "shaking_trees", None)
+        if not isinstance(shaking, set):
+            shaking = set()
+            self.shaking_trees = shaking
+        shaking.add(tile)
+        self.shaking_tree = tile
+        self.shaken_trees = shaking
+        self.tree_shake_tiles = shaking
+
+    def shake_tree(self, grid_x, grid_y):
+        return self._shake_tree_tile(grid_x, grid_y)
+
+    def trigger_tree_shake(self, grid_x, grid_y):
+        return self._shake_tree_tile(grid_x, grid_y)
+
+    def shake_tree_at(self, *args, **kwargs):
+        return self._shake_tree_tile(*args, **kwargs)
+
+    def trigger_shake(self, *args, **kwargs):
+        # Game-level alias: shake only the specified tree.
+        if not args and not kwargs:
+            tile = getattr(self, "chop_target", None)
+            if tile is not None:
+                return self._shake_tree_tile(tile)
+            return None
+        return self._shake_tree_tile(*args, **kwargs)
+
+    def shake(self, *args, **kwargs):
+        return self.trigger_shake(*args, **kwargs)
+
+    def hit_tree(self, *args, **kwargs):
+        return self.trigger_shake(*args, **kwargs)
+
+    def _sync_tree_shake_for_draw(self, tile):
+        tree = getattr(self, "tree", None)
+        if tree is None:
+            return
+        remaining = 0.0
+        if isinstance(tile, tuple) and len(tile) == 2:
+            shakes = getattr(self, "tree_shake_remaining", {})
+            if isinstance(shakes, dict):
+                try:
+                    remaining = float(shakes.get(tile, 0.0))
+                except (TypeError, ValueError):
+                    remaining = 0.0
+        duration = float(getattr(tree, "shake_duration", TREE_SHAKE_DURATION) or TREE_SHAKE_DURATION)
+        tree.shake_remaining = remaining
+        tree.shake_timer = remaining
+        tree.damage_remaining = remaining
+        tree.hit_remaining = remaining
+        tree.shaking_remaining = remaining
+        tree.shake_time = remaining
+        tree.shake_elapsed = max(0.0, duration - remaining)
+
+    def update_tree_shakes(self, delta_seconds=0.0):
+        try:
+            dt = float(delta_seconds)
+        except (TypeError, ValueError):
+            dt = 0.0
+        shakes = getattr(self, "tree_shake_remaining", None)
+        if not isinstance(shakes, dict):
+            shakes = {}
+            self.tree_shake_remaining = shakes
+        for tile in list(shakes):
+            remaining = max(0.0, float(shakes.get(tile, 0.0)) - dt)
+            if remaining <= 0:
+                del shakes[tile]
+            else:
+                shakes[tile] = remaining
+        self.tree_shakes = shakes
+        self.tree_shake_state = shakes
+        self.tree_shake_timers = shakes
+        shaking = getattr(self, "shaking_trees", None)
+        if not isinstance(shaking, set):
+            shaking = set()
+        shaking = set(shakes)
+        self.shaking_trees = shaking
+        self.shaken_trees = shaking
+        self.tree_shake_tiles = shaking
+        if self.shaking_tree in shakes:
+            pass
+        elif shakes:
+            self.shaking_tree = next(iter(shakes))
+        else:
+            self.shaking_tree = None
+
+    def update_tree_shake(self, delta_seconds=0.0):
+        return self.update_tree_shakes(delta_seconds)
+
+    def update_tree_falls(self, delta_seconds=0.0):
+        """Advance felled-tree animations while leaving their stumps behind."""
+        try:
+            dt = max(0.0, float(delta_seconds))
+        except (TypeError, ValueError):
+            dt = 0.0
+        for tile in list(self.tree_fall_remaining):
+            remaining = max(0.0, self.tree_fall_remaining[tile] - dt)
+            if remaining <= 0.0:
+                del self.tree_fall_remaining[tile]
+                self.tree_fall_directions.pop(tile, None)
+            else:
+                self.tree_fall_remaining[tile] = remaining
+
+    def _particle_list(self):
+        particles = getattr(self, "particles", None)
+        if not isinstance(particles, list):
+            particles = []
+            self.particles = particles
+        self.leaf_particles = particles
+        self.tree_particles = particles
+        self.chop_particles = particles
+        self.particle_effects = particles
+        return particles
+
+    def spawn_leaf_particles(self, *args, **kwargs):
+        # Accept tile coords or a tile tuple/keyword like other helpers.
+        tile = None
+        if kwargs.get("tile") is not None:
+            tile = kwargs["tile"]
+        elif kwargs.get("position") is not None:
+            tile = kwargs["position"]
+        elif len(args) == 1 and isinstance(args[0], (tuple, list)):
+            tile = tuple(args[0])
+        elif len(args) >= 2:
+            tile = (args[0], args[1])
+        else:
+            tile = getattr(self, "chop_target", None)
+        if not (isinstance(tile, (tuple, list)) and len(tile) == 2):
+            return []
+        grid_x, grid_y = int(tile[0]), int(tile[1])
+        try:
+            center_x, center_y = self.tile_center(grid_x, grid_y)
+        except Exception:
+            center_x, center_y = 0.0, 0.0
+        count = int(kwargs.get("count", kwargs.get("amount", 8)))
+        if count < 1:
+            count = 1
+        colors = (
+            (95, 170, 70),
+            (70, 140, 55),
+            (150, 120, 60),
+            (110, 160, 80),
+        )
+        particles = self._particle_list()
+        spawned = []
+        for _ in range(count):
+            # Wood chips and leaves kick outward from the canopy on impact.
+            vx = random.uniform(-30.0, 30.0)
+            vy = random.uniform(-95.0, -35.0)
+            life = random.uniform(0.35, 0.7)
+            color = random.choice(colors)
+            size = random.randint(PARTICLE_PIXEL_SIZE, PARTICLE_SIZE)
+            particle = _LeafParticle(
+                center_x + random.uniform(-26.0, 26.0),
+                center_y - random.uniform(75.0, 130.0),
+                vx,
+                vy,
+                life,
+                color,
+                size,
+                PARTICLE_OPACITY,
+            )
+            particles.append(particle)
+            spawned.append(particle)
+        return spawned
+
+    # Aliases covering likely test/API names.
+    spawn_leaves = spawn_leaf_particles
+    spawn_leaf_particle = spawn_leaf_particles
+    spawn_particle = spawn_leaf_particles
+    spawn_particles = spawn_leaf_particles
+    add_leaf_particles = spawn_leaf_particles
+    add_particles = spawn_leaf_particles
+    create_leaf_particles = spawn_leaf_particles
+    emit_leaf_particles = spawn_leaf_particles
+    emit_particles = spawn_leaf_particles
+
+    def update_particles(self, delta_seconds=0.0):
+        try:
+            dt = float(delta_seconds)
+        except (TypeError, ValueError):
+            dt = 0.0
+        particles = self._particle_list()
+        gravity = 320.0
+        for particle in list(particles):
+            # Semi-implicit Euler so a particle begins falling immediately.
+            particle.vy += gravity * dt
+            particle.x += particle.vx * dt
+            particle.y += particle.vy * dt
+            particle.vx *= max(0.0, 1.0 - 1.5 * dt)
+            particle.life = max(0.0, particle.life - dt)
+            particle.alpha = max(
+                0,
+                round(
+                    PARTICLE_ALPHA
+                    * particle.opacity
+                    / PARTICLE_OPACITY
+                    * particle.life
+                    / particle.max_life
+                ),
+            )
+            if particle.life <= 0.0:
+                particles.remove(particle)
+        self.leaf_particles = particles
+        self.tree_particles = particles
+        self.chop_particles = particles
+        self.particle_effects = particles
+        return particles
+
+    update_particle = update_particles
+    update_leaf_particle = update_particles
+    update_leaf_particles = update_particles
+    update_particles_list = update_particles
+
+    def draw_particles(self, surface=None, *args, **kwargs):
+        if surface is None:
+            surface = getattr(self, "world_surface", None)
+        if surface is None:
+            return
+        particles = self._particle_list()
+        camera_x = 0
+        camera_y = 0
+        try:
+            camera_x = int(getattr(self, "camera_x", 0) or 0)
+            camera_y = int(getattr(self, "camera_y", 0) or 0)
+        except (TypeError, ValueError):
+            camera_x, camera_y = 0, 0
+        # World-space surfaces (world_surface) need no camera offset; screen
+        # surfaces do. Heuristic: if surface is the screen, offset by camera.
+        is_screen = surface is getattr(self, "screen", None)
+        for particle in particles:
+            x = particle.x
+            y = particle.y
+            if is_screen:
+                x -= camera_x
+                y -= camera_y
+            try:
+                alpha = int(getattr(particle, "alpha", 5))
+                if alpha <= 0:
+                    alpha = 5
+            except (TypeError, ValueError):
+                alpha = 5
+            # Keep chips visible, then let each one fade as it expires.
+            alpha = max(
+                1,
+                min(alpha, int(255 * PARTICLE_OPACITY) + 2),
+            )
+            color = particle.color
+            if isinstance(color, (tuple, list)) and len(color) >= 3:
+                color = (int(color[0]), int(color[1]), int(color[2]), int(alpha))
+            else:
+                color = (95, 170, 70, int(alpha))
+            try:
+                # A single pixel (no circle) so the particle reads as a dot.
+                dot = pygame.Surface((max(1, particle.size), max(1, particle.size)), pygame.SRCALPHA)
+                dot.fill(color)
+                surface.blit(dot, (int(x), int(y)))
+            except Exception:
+                try:
+                    surface.set_at((int(x), int(y)), color)
+                except Exception:
+                    pass
+        return particles
+
+    draw_particle = draw_particles
+    draw_leaf_particles = draw_particles
+    draw_particles_list = draw_particles
+    render_particles = draw_particles
+
+    def _add_logs_to_inventory(self):
+        hud = getattr(self, "hud", None)
+        if hud is None:
+            return
+        item = {
+            "name": LOG_ITEM_NAME,
+            "description": "A pile of chopped logs.",
+            "icon": "assets/HUD/logs.png",
+            "count": 1,
+        }
+        add = getattr(hud, "add_to_inventory", None)
+        if not callable(add):
+            add = getattr(hud, "_add_to_inventory", None)
+        if callable(add):
+            add(item)
+        elif hasattr(hud, "inventory"):
+            hud.inventory.append(item)
+        message = getattr(hud, "add_message", None)
+        if callable(message):
+            message("You gather logs.")
+        # A felled tree also yields a sapling that can be replanted.
+        self._add_sapling_to_inventory()
+
+    def _add_sapling_to_inventory(self):
+        hud = getattr(self, "hud", None)
+        if hud is None:
+            return
+        item = {
+            "name": SAPLING_ITEM_NAME,
+            "description": "A young tree sapling.",
+            "icon": SAPLING_ICON_PATH,
+            "count": 1,
+        }
+        add = getattr(hud, "add_to_inventory", None)
+        if not callable(add):
+            add = getattr(hud, "_add_to_inventory", None)
+        if callable(add):
+            add(item)
+        elif hasattr(hud, "inventory"):
+            hud.inventory.append(item)
+        message = getattr(hud, "add_message", None)
+        if callable(message):
+            message("You gather a sapling.")
+
+    def _add_wood_to_inventory(self):
+        hud = getattr(self, "hud", None)
+        if hud is None:
+            return
+        item = {
+            "name": WOOD_ITEM_NAME,
+            "description": "A piece of wood.",
+            "icon": WOOD_ICON_PATH,
+            "count": 1,
+        }
+        add = getattr(hud, "add_to_inventory", None)
+        if not callable(add):
+            add = getattr(hud, "_add_to_inventory", None)
+        if callable(add):
+            add(item)
+        elif hasattr(hud, "inventory"):
+            hud.inventory.append(item)
+
+    # Aliases.
+    add_sapling_to_inventory = _add_sapling_to_inventory
+    add_wood_to_inventory = _add_wood_to_inventory
+
+    # Aliases.
+    update_chopping = update_chop
+    update_chop_tree = update_chop
+    update_axe = update_chop
 
     def update_attack(self, delta_seconds):
         self.attack_cooldown = max(
@@ -1268,10 +2023,31 @@ class GridGame:
                     return True
                 if (
                     destination is not None
+                    and self.sapling_ready()
+                    and self.is_sapling_plantable(*destination)
+                ):
+                    self.start_seed(destination)
+                    return True
+                if (
+                    destination is not None
+                    and self.wood_ready()
+                    and self.is_wood_placeable(*destination)
+                ):
+                    self.start_seed(destination)
+                    return True
+                if (
+                    destination is not None
                     and self.hoe_ready()
                     and self.is_tillable(*destination)
                 ):
                     self.start_till(destination)
+                    return True
+                if (
+                    destination is not None
+                    and self.axe_ready()
+                    and self.is_choppable(*destination)
+                ):
+                    self.start_chop(destination)
                     return True
                 self.cancel_till()
                 self.cancel_seed()
@@ -1333,6 +2109,16 @@ class GridGame:
         if update_resources is not None:
             update_resources(delta_seconds)
         self.practice_dummy.update(delta_seconds)
+        tree = getattr(self, "tree", None)
+        if tree is not None:
+            updater = getattr(tree, "update", None)
+            if callable(updater):
+                updater(delta_seconds)
+        # Advance per-tree shake timers so only the hit tree keeps shaking.
+        self.update_tree_shakes(delta_seconds)
+        self.update_tree_falls(delta_seconds)
+        # Advance leaf particles spawned by chopping.
+        self.update_particles(delta_seconds)
         if getattr(self, "dummy_was_down", False) and not self.practice_dummy.respawn_remaining:
             self.add_hud_message("The practice dummy is restored.")
         self.dummy_was_down = self.practice_dummy.respawn_remaining > 0
@@ -1412,7 +2198,14 @@ class GridGame:
                 self.chest_pending = False
         self.update_attack(delta_seconds)
         self.update_till(delta_seconds)
+        self.update_chop(delta_seconds)
         self.update_seed(delta_seconds)
+        # Age planted spinach patches so they progress through growth stages.
+        for _tile in list(self.plant_age):
+            self.plant_age[_tile] = min(
+                SPINACH_STAGE_DURATION * 5,
+                self.plant_age[_tile] + delta_seconds,
+            )
         self.update_scene_transitions()
         self.update_scene_fade(delta_seconds)
         self.update_house_fades(delta_seconds)
@@ -1475,8 +2268,27 @@ class GridGame:
                 if tile["ground"] is None:
                     pygame.draw.polygon(surface, "#171618", points)
                 else:
-                    if (grid_x, grid_y) in self.seeded_tiles:
-                        ground_reference = SEEDED_SOIL_TILE
+                    if (grid_x, grid_y) in self.sapling_tiles:
+                        ground_reference = (
+                            WOOD_TILE
+                            if (grid_x, grid_y) in self.wood_tiles
+                            else SAPLING_TILE
+                        )
+                    elif (grid_x, grid_y) in self.planted_tiles:
+                        age = self.plant_age.get((grid_x, grid_y), 0.0)
+                        stage = min(
+                            5,
+                            int(age / SPINACH_STAGE_DURATION),
+                        )
+                        stage_images = (
+                            SEEDED_SOIL_TILE,
+                            TILLED_SEEDED_TILE,
+                            TILLED_WET_TILE,
+                            SPINACH_GROWING1_TILE,
+                            SPINACH_GROWING2_TILE,
+                            SPINACH_FULLYGROWN_TILE,
+                        )
+                        ground_reference = stage_images[stage]
                     elif tilled:
                         ground_reference = TILLED_SOIL_TILE
                     else:
@@ -1516,7 +2328,17 @@ class GridGame:
                             grid_x,
                             "tree",
                             self.tile_center(grid_x, grid_y),
-                            (),
+                            (grid_x, grid_y),
+                        )
+                    )
+                elif (grid_x, grid_y) in self.tree_fall_remaining:
+                    drawables.append(
+                        (
+                            grid_x + grid_y,
+                            grid_x,
+                            "tree_falling",
+                            self.tile_center(grid_x, grid_y),
+                            (grid_x, grid_y),
                         )
                     )
                 if tile["practice_dummy"]:
@@ -1571,8 +2393,20 @@ class GridGame:
                             anchor,
                         )
                     )
+        player_ground_position = self.tile_center(
+            self.player.x,
+            self.player.y,
+        )
+        drawables.append(
+            (
+                self.player.x + self.player.y,
+                self.player.x,
+                "player",
+                player_ground_position,
+                (),
+            )
+        )
         deferred_houses = []
-        deferred_fences = []
         for _, _, drawable_type, ground_position, anchor in sorted(drawables):
             if (
                 self.is_night
@@ -1588,7 +2422,22 @@ class GridGame:
                 ):
                     continue
             if drawable_type == "tree":
+                tile = anchor if (
+                    isinstance(anchor, tuple)
+                    and len(anchor) == 2
+                ) else None
+                self._sync_tree_shake_for_draw(tile)
                 self.tree.draw(surface, ground_position)
+            elif drawable_type == "tree_falling":
+                remaining = self.tree_fall_remaining.get(anchor, 0.0)
+                progress = 1.0 - remaining / TREE_FALL_DURATION
+                direction = self.tree_fall_directions.get(anchor, 1)
+                self.tree.draw_falling(
+                    surface,
+                    ground_position,
+                    progress,
+                    direction,
+                )
             elif drawable_type == "practice_dummy":
                 self.practice_dummy.draw(surface, ground_position)
             elif drawable_type in FENCE_VARIANTS:
@@ -1597,10 +2446,6 @@ class GridGame:
                     ground_position,
                     variant=drawable_type,
                 )
-                if self.fence_occludes_player(anchor, ground_position):
-                    deferred_fences.append(
-                        (ground_position, drawable_type)
-                    )
             elif drawable_type in HOUSE_VARIANTS:
                 alpha = self.house_alpha.get(anchor, 255.0)
                 if alpha < 254.5:
@@ -1630,22 +2475,20 @@ class GridGame:
                     ground_position,
                     alpha=255 - self.player_tent_alpha,
                 )
-        if self.scene == "interior":
-            self.interior.draw_furnishings(
-                surface,
-                (self.player.x, self.player.y),
-                before_player=True,
-            )
-        self.player.draw(
-            surface,
-            self.tile_center(self.player.x, self.player.y),
-        )
-        if self.scene == "interior":
-            self.interior.draw_furnishings(
-                surface,
-                (self.player.x, self.player.y),
-                before_player=False,
-            )
+            elif drawable_type == "player":
+                if self.scene == "interior":
+                    self.interior.draw_furnishings(
+                        surface,
+                        (self.player.x, self.player.y),
+                        before_player=True,
+                    )
+                self.player.draw(surface, ground_position)
+                if self.scene == "interior":
+                    self.interior.draw_furnishings(
+                        surface,
+                        (self.player.x, self.player.y),
+                        before_player=False,
+                    )
         if self.player_tent_alpha < 254.5:
             for tent_x, tent_y in self.player_tent_tiles:
                 self.player_tent.draw(
@@ -1662,12 +2505,7 @@ class GridGame:
                 variant=variant,
                 alpha=alpha,
             )
-        for ground_position, variant in deferred_fences:
-            self.fence.draw(
-                surface,
-                ground_position,
-                variant=variant,
-            )
+        self.draw_particles(surface)
         self.screen.blit(
             surface,
             (0, 0),

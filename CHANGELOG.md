@@ -2,6 +2,30 @@
 
 All notable changes to this project will be documented here.
 
+## [0.1.18] - December 12, 2026
+
+### Added
+
+- **Tree chopping and felling animation**
+  - Tree hits keep the full tree sprite, shake it, and scatter visible leaves and
+    wood chips. The final hit animates the tree falling away from the player.
+    The tree disappears when the fall finishes; the cropped half-tree image
+    and stump rendering were removed (`main.py`, `obj/tree/tree.py`).
+- **Sprite depth ordering**
+  - Sort trees, fences, and the player together by their ground position so
+    nearby tree and fence sprites draw in the correct order (`main.py`).
+
+### Fixed
+
+- **World editor house placement**
+  - Prevent placing a house where its footprint would overlap another house,
+    prop, tree, or practice dummy. The editor reports when the footprint must
+    be cleared first (`world_editor/worldeditor.py`).
+- **Sapling icon filename**
+  - Corrected the icon name to `sapling.png` in the asset and game reference.
+- **Generated Python files in Git status**
+  - Added ignore rules for Python bytecode and pytest cache files (`.gitignore`).
+
 ## [0.1.17] - December 10, 2026
 
 ### Added
@@ -299,7 +323,7 @@ All notable changes to this project will be documented here.
 
 - Updated player movement to Diablo 1-style grid-locked constant-speed stepping.
 - Added frame-remainder carryover so movement remains smooth and consistent across variable frame rates.
-- Upgraded pathfinding to isometric screen-distance A*.
+- Upgraded pathfinding to isometric screen-distance A\*.
 - Added closest-reachable-tile fallback when clicking blocked tiles or positions outside the world.
 - Added continuous tile-by-tile WASD and arrow-key movement without OS key-repeat delay.
 - Added support for combining two directional keys for diagonal input.

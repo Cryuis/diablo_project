@@ -43,7 +43,14 @@ _icon_cache = {}
 
 
 def loot_icon(path):
-    """Load a loot card image, trimmed to the art inside its painted frame."""
+    """Load a loot card image, trimmed to the art inside its painted frame.
+
+    Already-loaded surfaces (for example belt items carried back into the
+    pack) are returned unchanged so callers do not have to track whether an
+    item's icon is a path or a surface.
+    """
+    if isinstance(path, pygame.Surface):
+        return path
     icon = _icon_cache.get(path)
     if icon is not None:
         return icon
@@ -263,7 +270,8 @@ class ChestPanel:
     def _fitted_icon(self, path, cell):
         max_width = max(1, cell.width - round(4 * self.scale))
         max_height = max(1, cell.height - round(4 * self.scale))
-        key = (path, max_width, max_height)
+        cache_key = path if isinstance(path, (str, Path)) else id(path)
+        key = (cache_key, max_width, max_height)
         if key not in self._icon_cache:
             icon = loot_icon(path)
             width, height = icon.get_size()
