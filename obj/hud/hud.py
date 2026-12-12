@@ -1,9 +1,4 @@
-"""Diablo-style bottom HUD built from the HUD concept-art sheet.
-
-The sheet is a stack of full 642 x 130 panel variants.  The HUD uses the
-first row as the panel frame and paints the health and mana globes itself,
-so they can show any value instead of the handful baked into the sheet.
-"""
+"""Diablo-style bottom HUD built from the HUD sheet."""
 
 import math
 from pathlib import Path
@@ -47,8 +42,7 @@ DATE_IMAGE_PATH = Path(__file__).resolve().parents[2] / "assets/HUD/date.png"
 DATE_PANEL_PATH = DATE_IMAGE_PATH
 DATE_HUD_PATH = DATE_IMAGE_PATH
 TIME_HUD_IMAGE_PATH = DATE_IMAGE_PATH
-# Extra scale factor applied to the date/day HUD so it reads a little
-# smaller than the main HUD panel while keeping the same layout.
+# Scale factor for the date/day HUD, independent of its placement on screen.
 DATE_HUD_SCALE_FACTOR = 0.75
 HUD_DIR = Path(__file__).resolve().parents[2] / "assets" / "HUD"
 
@@ -78,6 +72,20 @@ PANEL_TITLES = {
     "menu": "Menu",
     "inv": "Inventory",
     "spells": "Spellbook",
+    "craft": "Alchemy & Crafting",
+}
+
+CRAFTING_RECIPES = {
+    "healing_potion": {
+        "name": "Healing Potion",
+        "ingredients": (("Spinach", 1), ("Logs", 1)),
+        "effect": "Restores 35 health",
+    },
+    "mana_potion": {
+        "name": "Mana Potion",
+        "ingredients": (("Spinach Seeds", 1), ("Sapling", 1)),
+        "effect": "Restores 35 mana",
+    },
 }
 
 TEXT_COLOR = (224, 210, 182)
@@ -104,11 +112,27 @@ def _scaled_rect(rect, scale):
     )
 
 
+def _make_potion_icon(color):
+    icon = pygame.Surface((48, 48), pygame.SRCALPHA)
+    pygame.draw.polygon(
+        icon,
+        (45, 37, 30, 255),
+        ((18, 8), (30, 8), (30, 16), (36, 23), (34, 40), (14, 40), (12, 23), (18, 16)),
+    )
+    pygame.draw.polygon(
+        icon,
+        (*color, 255),
+        ((19, 19), (29, 19), (33, 24), (31, 37), (17, 37), (15, 24)),
+    )
+    pygame.draw.rect(icon, (190, 164, 116, 255), (19, 5, 10, 5), border_radius=1)
+    pygame.draw.line(icon, (220, 219, 196, 220), (19, 21), (17, 32), 2)
+    return icon
+
+
 class Hud:
     def __init__(self, screen):
         # Draw the panel at its native resolution instead of stretching the
-        # sheet to the full window width, which made it twice as tall as the
-        # art intends.  Only shrink it on windows narrower than the art.
+        # sheet to the full window width. Only shrink it on narrow windows.
         self.scale = max(0.75, min(1.0, screen.get_width() / HUD_ROW_WIDTH))
         sheet = pygame.image.load(str(HUD_SHEET_PATH)).convert_alpha()
         row = sheet.subsurface(
@@ -220,6 +244,12 @@ class Hud:
         self.selected_slot = None
         self.inventory = []
         self._inventory_cells = []
+        self.discovered_materials = set()
+        self.crafting_callback = None
+        self.potion_icons = {
+            "healing_potion": _make_potion_icon((184, 48, 38)),
+            "mana_potion": _make_potion_icon((62, 112, 212)),
+        }
         self.chest_panel = ChestPanel()
         self.item_slots = [None] * ITEM_SLOT_COUNT
         self.time_info = None
@@ -297,7 +327,7 @@ class Hud:
         )
 
     def is_modal(self):
-        return self.panel_key == "menu"
+        return self.panel_key in ("menu", "craft")
 
     def button_at(self, position):
         if not self.rect.collidepoint(position):
@@ -408,6 +438,13 @@ class Hud:
         self.add_message(f"You take {item['name']}.")
 
     def _add_to_inventory(self, item):
+        crafting_materials = {
+            name
+            for recipe in CRAFTING_RECIPES.values()
+            for name, _ in recipe["ingredients"]
+        }
+        if item.get("name") in crafting_materials:
+            self.discovered_materials.add(item["name"])
         self.inventory.append(
             {
                 "name": item["name"],
@@ -424,6 +461,66 @@ class Hud:
 
     def add_item(self, item):
         return self.add_to_inventory(item)
+
+    def item_count(self, name):
+        return sum(
+            item.get("count", 1)
+            for item in self.inventory
+            if item.get("name") == name
+        ) + sum(
+            item.get("count", 1)
+            for item in self.item_slots
+            if item is not None and item.get("name") == name
+        )
+
+    def has_items(self, ingredients):
+        return all(self.item_count(name) >= count for name, count in ingredients)
+
+    def discovered_recipes(self):
+        return tuple(
+            (key, recipe)
+            for key, recipe in CRAFTING_RECIPES.items()
+            if any(
+                name in self.discovered_materials
+                for name, _ in recipe["ingredients"]
+            )
+        )
+
+    def consume_items(self, ingredients):
+        """Consume recipe ingredients from the pack and belt atomically."""
+        if not self.has_items(ingredients):
+            return False
+        for name, needed in ingredients:
+            for index in range(len(self.inventory) - 1, -1, -1):
+                item = self.inventory[index]
+                if item.get("name") != name:
+                    continue
+                used = min(needed, item.get("count", 1))
+                item["count"] = item.get("count", 1) - used
+                needed -= used
+                if item["count"] <= 0:
+                    self.inventory.pop(index)
+                if needed <= 0:
+                    break
+            if needed > 0:
+                for index, item in enumerate(self.item_slots):
+                    if item is None or item.get("name") != name:
+                        continue
+                    used = min(needed, item.get("count", 1))
+                    item["count"] = item.get("count", 1) - used
+                    needed -= used
+                    if item["count"] <= 0:
+                        self.item_slots[index] = None
+                        if self.selected_slot == index:
+                            self.selected_slot = None
+                    if needed <= 0:
+                        break
+        return True
+
+    def open_crafting_station(self, callback):
+        self.chest_panel.close()
+        self.crafting_callback = callback
+        self.panel_key = "craft"
 
     def selected_item(self):
         if self.selected_slot is None:
@@ -543,6 +640,8 @@ class Hud:
             self.panel_key = None
         elif action == "quit":
             self.quit_requested = True
+        elif action.startswith("craft:") and callable(self.crafting_callback):
+            self.crafting_callback(action.split(":", 1)[1])
 
     def update(self, delta_seconds):
         for message in self.messages:
@@ -555,8 +654,7 @@ class Hud:
     def draw(self, screen, player, world, scene):
         self.place(screen)
         screen.blit(self.panel, self.rect)
-        # The globes are clipped to the panel just like the sheet art, so
-        # their tops never spill out over the world above the HUD.
+        # Keep the globes clipped to the panel artwork.
         screen.set_clip(self.rect)
         self._draw_orb(
             screen,
@@ -901,9 +999,10 @@ class Hud:
     def _draw_panel(self, screen, player, world, scene):
         self._panel_buttons = []
         width = min(screen.get_width() - 60, round(320 * self.scale))
+        preferred_height = 270 if self.panel_key == "craft" else 230
         height = min(
             screen.get_height() - self.height - 40,
-            round(230 * self.scale),
+            round(preferred_height * self.scale),
         )
         panel = pygame.Rect(0, 0, width, height)
         panel.center = (
@@ -953,6 +1052,110 @@ class Hud:
             self._draw_map_panel(screen, player, world, scene, content)
         elif self.panel_key == "menu":
             self._draw_menu_panel(screen, content)
+        elif self.panel_key == "craft":
+            self._draw_crafting_panel(screen, content)
+
+    def _draw_crafting_panel(self, screen, content):
+        self._panel_buttons = []
+        recipes = self.discovered_recipes()
+        if not recipes:
+            title = self.font.render("No recipes yet", True, TEXT_COLOR)
+            lines = (
+                "You haven't discovered any materials",
+                "to craft with yet.",
+            )
+            line_surfaces = [
+                self.log_font.render(line, True, DIM_TEXT_COLOR)
+                for line in lines
+            ]
+            total_height = title.get_height() + sum(
+                line.get_height() for line in line_surfaces
+            ) + round(10 * self.scale)
+            y = content.centery - total_height // 2
+            screen.blit(
+                title,
+                title.get_rect(
+                    center=(content.centerx, y + title.get_height() // 2)
+                ),
+            )
+            y += title.get_height() + round(10 * self.scale)
+            for line in line_surfaces:
+                screen.blit(
+                    line,
+                    line.get_rect(
+                        center=(content.centerx, y + line.get_height() // 2)
+                    ),
+                )
+                y += line.get_height()
+            return
+
+        row_height = max(60, round(74 * self.scale))
+        gap = round(8 * self.scale)
+        for index, (recipe_key, recipe) in enumerate(recipes):
+            rect = pygame.Rect(
+                content.left,
+                content.top + index * (row_height + gap),
+                content.width,
+                row_height,
+            )
+            available = self.has_items(recipe["ingredients"])
+            fill = (43, 35, 25) if available else (30, 26, 22)
+            pygame.draw.rect(screen, fill, rect)
+            pygame.draw.rect(screen, PANEL_INNER_EDGE, rect, width=1)
+
+            button_width = min(round(70 * self.scale), rect.width // 3)
+            button_rect = pygame.Rect(
+                rect.right - button_width - 7,
+                rect.centery - round(15 * self.scale),
+                button_width,
+                round(30 * self.scale),
+            )
+            button_color = (99, 73, 39) if available else (38, 33, 28)
+            pygame.draw.rect(screen, button_color, button_rect, border_radius=3)
+            pygame.draw.rect(
+                screen,
+                PANEL_EDGE if available else PANEL_INNER_EDGE,
+                button_rect,
+                width=1,
+                border_radius=3,
+            )
+            button_label = self.log_font.render(
+                "Craft" if available else "Missing",
+                True,
+                TEXT_COLOR if available else DIM_TEXT_COLOR,
+            )
+            screen.blit(button_label, button_label.get_rect(center=button_rect.center))
+
+            title = self.font.render(
+                recipe["name"],
+                True,
+                TEXT_COLOR if available else DIM_TEXT_COLOR,
+            )
+            materials = "  •  ".join(
+                f"{name} {self.item_count(name)}/{count}"
+                for name, count in recipe["ingredients"]
+            )
+            material_text = self.log_font.render(
+                materials,
+                True,
+                TEXT_COLOR if available else DIM_TEXT_COLOR,
+            )
+            effect = self.log_font.render(recipe["effect"], True, GOLD_COLOR)
+            text_x = rect.left + 9
+            text_clip = pygame.Rect(
+                text_x,
+                rect.top,
+                max(0, button_rect.left - text_x - 7),
+                rect.height,
+            )
+            previous_clip = screen.get_clip()
+            screen.set_clip(text_clip)
+            screen.blit(title, (text_x, rect.top + 5))
+            screen.blit(material_text, (text_x, rect.top + 29))
+            screen.blit(effect, (text_x, rect.bottom - effect.get_height() - 5))
+            screen.set_clip(previous_clip)
+            if available:
+                self._panel_buttons.append((f"craft:{recipe_key}", button_rect))
 
     def _draw_char_panel(self, screen, player, content):
         rows = [

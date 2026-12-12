@@ -2,6 +2,157 @@
 
 All notable changes to this project will be documented here.
 
+## [0.1.34] - December 13, 2026
+
+### Changed
+
+- **Restored original HUD**
+  - Switched the game back to `assets/HUD/hud.png` and restored its original
+    orb, button, and belt layout. Crafting remains available from the table
+    (`obj/hud/hud.py`). This supersedes the updated-art HUD trial below.
+
+## [0.1.33] - December 13, 2026
+
+### Changed
+
+- **Compact updated HUD**
+  - Tried the updated HUD at a smaller scale and removed its baked sample
+    message and gold value so live values could be drawn. This HUD trial was
+    later replaced by the original artwork in version 0.1.34 (`obj/hud/hud.py`).
+
+## [0.1.32] - December 13, 2026
+
+### Changed
+
+- **Updated HUD artwork**
+  - Rebuilt the bottom HUD from `hud updated.png`, aligned its button and belt
+    hit areas, kept health and mana levels responsive, and replaced the baked
+    sample message and gold amount with live game values. This HUD trial was
+    later replaced by the original artwork in version 0.1.34
+    (`obj/hud/hud.py`, `main.py`).
+
+## [0.1.31] - December 13, 2026
+
+### Changed
+
+- **Darker green riverbanks**
+  - Changed the shoreline accents to muted dark green (`main.py`).
+
+## [0.1.30] - December 13, 2026
+
+### Changed
+
+- **Warmer riverbanks**
+  - Shifted the shoreline accents to earthy brown and tan tones (`main.py`).
+
+## [0.1.29] - December 13, 2026
+
+### Changed
+
+- **River shoreline and flow**
+  - Extended the northwest pond to the west map edge with a winding channel.
+    Added bank lines on water-to-land edges while leaving internal water tile
+    seams unmarked (`world.json`, `main.py`).
+
+## [0.1.28] - December 13, 2026
+
+### Added
+
+- **Animated water**
+  - Cycles the three water textures with a small per-tile phase offset to
+    animate ripples across the pond (`main.py`).
+
+## [0.1.27] - December 13, 2026
+
+### Added
+
+- **Pond and water tiles**
+  - Added a pond in an open northwest patch of the farm using the supplied
+    detailed water tiles, and made water impassable and unsuitable for tilling.
+    The tiles are available in the world editor palette
+    (`assets/tiles/water1.png` through `water3.png`, `world.json`, `main.py`).
+
+## [0.1.26] - December 13, 2026
+
+### Changed
+
+- **Watered soil texture**
+  - Cropped the supplied wet-soil image to its diamond and normalized it to
+    the game's 160 x 80 tile format. The planted crop's wet growth stage now
+    uses the damp furrow art (`assets/tiles/settlement/tilled_wet.png`).
+
+## [0.1.25] - December 12, 2026
+
+### Changed
+
+- **Clearer tilled soil**
+  - Cropped `tilled.png` to its soil diamond and normalized it to the same
+    2:1 tile dimensions as the other ground assets, so the furrows fill one
+    tile instead of shrinking inside it (`assets/tiles/settlement/tilled.png`).
+
+## [0.1.24] - December 12, 2026
+
+### Changed
+
+- **Crafting recipe discovery**
+  - The alchemy table starts with an empty recipe list and explains that
+    materials must be discovered. Picking up a crafting ingredient reveals
+    recipes that use it (`obj/hud/hud.py`).
+
+## [0.1.23] - December 12, 2026
+
+### Added
+
+- **Alchemy table and usable potions**
+  - Repositioned the cottage table and stool to open the doorway walkway.
+    Clicking the table opens a crafting panel
+    for Healing Potions (spinach + logs) and Mana Potions (spinach seeds + a
+    sapling). Potions restore health or mana when readied on the belt and used
+    with a world click (`obj/house/interior.py`, `obj/hud/hud.py`, `main.py`).
+
+## [0.1.22] - December 12, 2026
+
+### Added
+
+- **Solid big and small rocks**
+  - Big rocks block a 2 x 2 tile footprint; added small rock sprites that block
+    one tile. The editor prevents placing rocks over occupied footprints, and
+    90 small rocks were scattered across the outer farm areas (`obj/rock/rock.py`,
+    `world_editor/worldeditor.py`, `main.py`, `world.json`).
+
+## [0.1.21] - December 12, 2026
+
+### Changed
+
+- **Removed the settlement fences**
+  - Cleared all 124 fence pieces from the current world map. Fence placement
+    remains available in the editor (`world.json`).
+- **Faster large-world rendering**
+  - Cached static terrain and redraw only the visible camera area plus changed
+    farm tiles, instead of repainting the full map every frame (`main.py`).
+
+## [0.1.20] - December 12, 2026
+
+### Added
+
+- **Expanded farm world**
+  - Increased the map to 80 x 65 tiles and kept the original settlement centered.
+    Filled the new land with grass and generated clustered trees, boulders, and
+    non-blocking decorative weeds (`world.json`, `world_editor/world_data.py`).
+- **Weed decoration**
+  - Added procedurally drawn weed tufts as a placeable, non-blocking world
+    object (`obj/weed/weed.py`, `world_editor/worldeditor.py`, `main.py`).
+
+## [0.1.19] - December 12, 2026
+
+### Added
+
+- **Placeable rocks**
+  - Added **Rock (blocks)** to the world editor, using the transparent boulder
+    from `assets/tiles/rock.png`. Rocks are saved as world objects, appear in
+    both the editor and game, and block player movement (`obj/rock/rock.py`,
+    `world_editor/world_data.py`, `world_editor/worldeditor.py`, `main.py`).
+
 ## [0.1.18] - December 12, 2026
 
 ### Added

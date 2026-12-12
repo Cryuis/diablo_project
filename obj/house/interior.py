@@ -52,7 +52,7 @@ SPAWN_LOCAL = (ROOM_WIDTH - 3, ROOM_HEIGHT // 2)
 # Furnishings and the room-local tile their footprint starts on.
 # - Back-left wall: Hearth (with chimney reaching the wall top), low Firewood on the floor, and Pots.
 # - Back-right wall: Barrel, Chest, and Bed with its headboard against the wall.
-# - Center: Dining Table and Stool, leaving a clear path from the front-right doorway.
+# - Center-left: an alchemy table and stool, leaving the doorway path open.
 FURNISHING_PLACEMENTS = (
     (Hearth, (0, 3)),
     (Firewood, (0, 5)),
@@ -60,8 +60,8 @@ FURNISHING_PLACEMENTS = (
     (Barrel, (2, 0)),
     (Chest, (4, 0)),
     (Bed, (6, 0)),
-    (Table, (4, 5)),
-    (Stool, (5, 6)),
+    (Table, (3, 5)),
+    (Stool, (4, 6)),
 )
 
 
@@ -89,6 +89,10 @@ class HouseInterior:
         self._build()
         self.chest_piece = next(
             (piece for piece in self.furnishings if piece["name"] == "chest"),
+            None,
+        )
+        self.station_piece = next(
+            (piece for piece in self.furnishings if piece.get("station") == "alchemy"),
             None,
         )
 
@@ -129,6 +133,7 @@ class HouseInterior:
                     "tiles": tiles,
                     "blocks": piece.blocks,
                     "offset": piece.draw_offset,
+                    "station": "alchemy" if furnishing_class is Table else None,
                 }
             )
             if piece.blocks:
@@ -278,8 +283,20 @@ class HouseInterior:
             return None
         return self._piece_rect(self.chest_piece)
 
+    def station_rect(self):
+        """Clickable bounds of the alchemy table."""
+        if self.station_piece is None:
+            return None
+        return self._piece_rect(self.station_piece)
+
+    def station_tile(self):
+        if self.station_piece is None or not self.station_piece["tiles"]:
+            return None
+        return self.station_piece["tiles"][0]
+
     def _draw_piece(self, surface, piece):
-        surface.blit(piece["image"], self._piece_rect(piece))
+        rect = self._piece_rect(piece)
+        surface.blit(piece["image"], rect)
 
     def draw_furnishings(self, surface, player_position, before_player):
         """Draw furnishings (and front closure) on the correct side of the player."""

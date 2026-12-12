@@ -7,7 +7,9 @@ import pygame
 
 from obj.fence.fence import FENCE_VARIANTS
 from obj.house.house import HOUSE_VARIANTS
+from obj.rock.rock import ROCK_OBJECT, SMALL_ROCK_OBJECT
 from obj.tent.tent import TENT_VARIANTS
+from obj.weed.weed import WEED_OBJECT
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -32,10 +34,13 @@ SUPPORTED_WORLD_OBJECTS = (
     | frozenset(TENT_VARIANTS)
     | frozenset(HOUSE_VARIANTS)
     | {PLAYER_TENT_OBJECT}
+    | {ROCK_OBJECT}
+    | {SMALL_ROCK_OBJECT}
+    | {WEED_OBJECT}
 )
 
-GRID_WIDTH = 40
-GRID_HEIGHT = 24
+GRID_WIDTH = 80
+GRID_HEIGHT = 65
 TILE_WIDTH = 50
 TILE_HEIGHT = 25
 HALF_TILE_WIDTH = TILE_WIDTH // 2

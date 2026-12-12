@@ -22,8 +22,17 @@ from obj.pr_dummy.pr_dummy import (
     PRACTICE_DUMMY_ASSET,
     PracticeDummy,
 )
+from obj.rock.rock import (
+    ROCK_ASSET,
+    ROCK_OBJECT,
+    ROCK_OBJECTS,
+    SMALL_ROCK_OBJECT,
+    Rock,
+    rock_collision_tiles,
+)
 from obj.tent.tent import TENT_VARIANTS, Tent
 from obj.tree.tree import TREE_ASSET, Tree
+from obj.weed.weed import WEED_OBJECT, Weed
 from world_editor.world_data import (
     GRID_HEIGHT,
     GRID_WIDTH,
@@ -99,6 +108,8 @@ class WorldEditor:
         self.palette_scroll = 0
         self.tile_images = {}
         self.tree = Tree()
+        self.rock = Rock()
+        self.weed = Weed()
         self.practice_dummy = PracticeDummy()
         self.fence = Fence()
         self.house = House()
@@ -126,6 +137,24 @@ class WorldEditor:
                 "name": "Tree (blocks)",
                 "layer": "tree",
                 "image": self.tree.preview_image,
+            },
+            {
+                "asset": ROCK_OBJECT,
+                "name": "Rock (blocks)",
+                "layer": "object",
+                "image": self.rock.preview_image,
+            },
+            {
+                "asset": SMALL_ROCK_OBJECT,
+                "name": "Small rock (blocks)",
+                "layer": "object",
+                "image": self.rock.small_preview_image,
+            },
+            {
+                "asset": WEED_OBJECT,
+                "name": "Weeds (decorative)",
+                "layer": "object",
+                "image": self.weed.preview_image,
             },
             {
                 "asset": PRACTICE_DUMMY_ASSET,
@@ -170,6 +199,8 @@ class WorldEditor:
             }
         )
         for asset_path in sorted(tile_directory.rglob("*.png")):
+            if asset_path == DATA_ROOT / ROCK_ASSET:
+                continue
             if asset_path.stat().st_size > 2_000_000:
                 continue
             image = pygame.image.load(str(asset_path)).convert_alpha()
@@ -360,6 +391,11 @@ class WorldEditor:
                         collision_tiles(anchor_x, anchor_y)
                     ):
                         return False
+                elif world_object in ROCK_OBJECTS:
+                    if footprint.intersection(
+                        rock_collision_tiles(anchor_x, anchor_y, world_object)
+                    ):
+                        return False
                 elif (anchor_x, anchor_y) in footprint:
                     return False
 
@@ -372,11 +408,65 @@ class WorldEditor:
             for tile_x, tile_y in footprint
         )
 
+    def rock_placement_is_clear(self, grid_x, grid_y, rock_object):
+        footprint = set(rock_collision_tiles(grid_x, grid_y, rock_object))
+        for tile_x, tile_y in footprint:
+            if not (0 <= tile_x < GRID_WIDTH and 0 <= tile_y < GRID_HEIGHT):
+                return False
+            tile = self.world["tiles"][tile_y][tile_x]
+            if (tile_x, tile_y) != (grid_x, grid_y) and (
+                tile["tree"]
+                or tile["practice_dummy"]
+                or tile.get("object") is not None
+            ):
+                return False
+
+        for anchor_y, row in enumerate(self.world["tiles"]):
+            for anchor_x, tile in enumerate(row):
+                world_object = tile.get("object")
+                if (anchor_x, anchor_y) == (grid_x, grid_y):
+                    continue
+                if world_object in HOUSE_VARIANTS:
+                    other_footprint = set(collision_tiles(anchor_x, anchor_y))
+                elif world_object in ROCK_OBJECTS:
+                    other_footprint = set(
+                        rock_collision_tiles(anchor_x, anchor_y, world_object)
+                    )
+                else:
+                    continue
+                if footprint.intersection(other_footprint):
+                    return False
+        return True
+
     def paint_tile(self, location):
         if location is None or self.selected_index is None:
             return
         grid_x, grid_y = location
         selected = self.palette[self.selected_index]
+        selected_rock = (
+            selected["layer"] == "object"
+            and selected["asset"] in ROCK_OBJECTS
+        )
+        if selected_rock and not self.rock_placement_is_clear(
+            grid_x,
+            grid_y,
+            selected["asset"],
+        ):
+            self.status = "Clear the rock footprint before placing it."
+            return
+        if selected["layer"] in ("tree", "practice_dummy", "object") and not selected_rock:
+            for anchor_y, row in enumerate(self.world["tiles"]):
+                for anchor_x, tile in enumerate(row):
+                    world_object = tile.get("object")
+                    if world_object not in ROCK_OBJECTS:
+                        continue
+                    if (
+                        (grid_x, grid_y) != (anchor_x, anchor_y)
+                        and (grid_x, grid_y)
+                        in rock_collision_tiles(anchor_x, anchor_y, world_object)
+                    ):
+                        self.status = "That tile is inside a rock's solid base."
+                        return
         if selected["layer"] == "object" and selected["asset"] in HOUSE_VARIANTS:
             for tile_x, tile_y in collision_tiles(grid_x, grid_y):
                 if not (0 <= tile_x < GRID_WIDTH and 0 <= tile_y < GRID_HEIGHT):
@@ -577,6 +667,10 @@ class WorldEditor:
         for _, _, drawable_type, ground_position in sorted(drawables):
             if drawable_type == "tree":
                 self.tree.draw(surface, ground_position)
+            elif drawable_type in ROCK_OBJECTS:
+                self.rock.draw(surface, ground_position, drawable_type)
+            elif drawable_type == WEED_OBJECT:
+                self.weed.draw(surface, ground_position)
             elif drawable_type == "practice_dummy":
                 self.practice_dummy.draw(surface, ground_position)
             elif drawable_type in FENCE_VARIANTS:

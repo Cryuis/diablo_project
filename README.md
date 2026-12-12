@@ -3,6 +3,13 @@
 An isometric action RPG prototype made with Python and Pygame Community
 Edition (pygame-ce).
 
+The current farm world is an 80 x 65 tile map. The original settlement sits
+near the center, with generated grassland, trees, boulders, and decorative
+weeds around it. A small pond in the northwest grassland is fed by a winding
+river from the west edge. Water animates with subtle ripples, has a marked
+shoreline, blocks movement, and can also be painted from the world editor
+palette.
+
 ## Screenshot
 
 ![World editor showing the isometric map and tile palette](./screenshot/worldedit.png)
@@ -39,7 +46,10 @@ python main.py
 - **Enter a house:** Walk into the cottage's doorway on its front wall. The game
   switches to a furnished room inside, with a plank floor, a stone hearth and
   firewood, a bed, a chest, a table with a stool, and a barrel and pots. Walk
-  onto the doorway at the front of the room to step back outside.
+  onto the doorway at the front of the room to step back outside. Click the
+  alchemy table to see discovered recipes. Find crafting materials to reveal
+  recipes for Healing Potions and Mana Potions. Put a potion on the belt, ready
+  it, and click the world to drink it.
 - **CHAR / QUESTS / MAP / INV / SPELLS:** Open that HUD panel. Click the
   same button again, or press Escape, to close it.
 - **MENU:** Pause the game and choose Resume or Quit.
@@ -81,7 +91,11 @@ python world_editor/worldeditor.py
 - **Escape:** Quit.
 
 Select **Tree (blocks)** or **Practice dummy** from the palette to place an
-obstacle. The practice dummy uses an idle animation from `assets/char/mummy.png`.
+obstacle. Select **Rock (blocks)** to place a boulder from
+`assets/tiles/rock.png`; big rocks block a 2 x 2 tile base, and small rocks
+block one tile. The practice dummy uses an idle animation from
+`assets/char/mummy.png`. **Weeds (decorative)** can be placed as small,
+non-blocking tufts.
 Select **Player tent (enterable)** to place your walk-in tent; unlike the other
 settlement props it does not block movement, so you can step inside. Select
 **House** to place a timber cottage that occupies and blocks a 5 x 5 tile

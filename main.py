@@ -17,9 +17,14 @@ from obj.house.house import (
     house_door_tile,
 )
 from obj.house.interior import HouseInterior
-from obj.hud.hud import Hud
+from obj.hud.hud import CRAFTING_RECIPES, Hud
 from obj.interior.chest import CHEST_LOOT
 from obj.player.player import ATTACK_MANA_COST, Player
+from obj.rock.rock import (
+    ROCK_OBJECTS,
+    Rock,
+    rock_collision_tiles,
+)
 from obj.player_tent.player_tent import (
     PLAYER_TENT_FADE_SPEED,
     PLAYER_TENT_INSIDE_ALPHA,
@@ -28,6 +33,7 @@ from obj.player_tent.player_tent import (
 from obj.pr_dummy.pr_dummy import PracticeDummy
 from obj.tent.tent import TENT_VARIANTS, Tent
 from obj.tree.tree import TREE_FALL_DURATION, TREE_SHAKE_DURATION, Tree
+from obj.weed.weed import WEED_OBJECT, Weed
 from world_editor.world_data import (
     GRID_HEIGHT,
     GRID_WIDTH,
@@ -78,6 +84,11 @@ WOOD_TILE = "assets/tiles/settlement/wood_floor_0.png"
 SAPLING_ASSET = SAPLING_TILE
 WOOD_ASSET = WOOD_TILE
 TILLED_SOIL_TILE = "assets/tiles/settlement/tilled.png"
+WATER_ANIMATION_FRAMES = tuple(
+    f"assets/tiles/water{variant}.png" for variant in range(1, 4)
+)
+WATER_TILE_ASSETS = set(WATER_ANIMATION_FRAMES)
+WATER_FRAME_DURATION = 0.32
 # Tilled soil that has been watered; used for freshly worked/watered ground.
 TILLED_WET_TILE = "assets/tiles/settlement/tilled_wet.png"
 # Tilled soil with the sown seeds showing, so a planted patch reads at a glance.
@@ -299,12 +310,23 @@ class GridGame:
         self.world_surface = pygame.Surface(
             (WORLD_PIXEL_WIDTH, WORLD_PIXEL_HEIGHT)
         )
+        self.ground_layer = None
+        self.ground_layer_world = None
+        self.last_world_viewport = None
         self.camera_x = 0
         self.camera_y = 0
 
         self.world = load_world()
+        self.water_tiles = []
+        self.water_tile_set = set()
+        self.water_tiles_world = None
+        self.water_animation_time = 0.0
+        self._rock_collision_world = None
+        self._rock_blocked_tiles = set()
         self.tile_images = {}
         self.tree = Tree()
+        self.rock = Rock()
+        self.weed = Weed()
         self.practice_dummy = PracticeDummy()
         self.fence = Fence()
         self.house = House()
@@ -373,6 +395,7 @@ class GridGame:
         self.shaken_trees = self.shaking_trees
         self.tree_shake_tiles = self.shaking_trees
         self.chest_pending = False
+        self.crafting_pending = False
         # Tilled tiles are runtime state only; world.json is never rewritten.
         self.tilled_tiles = set()
         # Tilled tiles that have spinach seeds sown in them, mapped to their
@@ -517,6 +540,42 @@ class GridGame:
         if cache_key not in self.tile_images:
             self.tile_images[cache_key] = load_tile_image(asset_path)
         return self.tile_images[cache_key]
+
+    def build_ground_layer(self):
+        """Rasterize static terrain once; gameplay redraws only changed tiles."""
+        layer = pygame.Surface((WORLD_PIXEL_WIDTH, WORLD_PIXEL_HEIGHT))
+        layer.fill("#111012")
+        for depth in range(GRID_WIDTH + GRID_HEIGHT - 1):
+            for grid_y in range(GRID_HEIGHT):
+                grid_x = depth - grid_y
+                if not self.is_inside_grid(grid_x, grid_y):
+                    continue
+                center_x, center_y = self.tile_center(grid_x, grid_y)
+                tile = self.world["tiles"][grid_y][grid_x]
+                if (
+                    isinstance(tile["ground"], str)
+                    and tile["ground"] in WATER_TILE_ASSETS
+                ):
+                    continue
+                if tile["ground"] is None:
+                    points = [
+                        (center_x, center_y - HALF_TILE_HEIGHT),
+                        (center_x + HALF_TILE_WIDTH, center_y),
+                        (center_x, center_y + HALF_TILE_HEIGHT),
+                        (center_x - HALF_TILE_WIDTH, center_y),
+                    ]
+                    pygame.draw.polygon(layer, "#171618", points)
+                    continue
+                ground = self.get_tile_image(tile["ground"])
+                layer.blit(ground, ground.get_rect(center=(center_x, center_y)))
+                if tile["overlay"] is not None:
+                    overlay = self.get_tile_image(tile["overlay"])
+                    layer.blit(
+                        overlay,
+                        overlay.get_rect(center=(center_x, center_y)),
+                    )
+        self.ground_layer = layer
+        self.ground_layer_world = self.world
 
     def camera_limits(self):
         return (
@@ -715,6 +774,8 @@ class GridGame:
         tile = self.world["tiles"][grid_y][grid_x]
         if tile["ground"] is None:
             return False
+        if isinstance(tile["ground"], str) and tile["ground"] in WATER_TILE_ASSETS:
+            return False
         if tile["tree"] or tile["practice_dummy"]:
             return False
         if tile.get("object") is not None:
@@ -856,9 +917,8 @@ class GridGame:
         if getattr(self, "scene", "outdoor") == "interior":
             if self.hover_tile == self.interior.door_tile:
                 return True
-            return self.pick_interior_chest(
-                self.screen_to_world(pygame.mouse.get_pos())
-            )
+            mouse_position = self.screen_to_world(pygame.mouse.get_pos())
+            return self.pick_interior_chest(mouse_position)
         if self.hover_tile in self.outdoor_house_doors():
             return True
         # A tree reads as interactable while the axe is readied, so the cursor
@@ -875,6 +935,12 @@ class GridGame:
         if getattr(self, "scene", "outdoor") != "interior":
             return False
         rect = self.interior.chest_rect()
+        return rect is not None and rect.collidepoint(position)
+
+    def pick_interior_station(self, position):
+        if getattr(self, "scene", "outdoor") != "interior":
+            return False
+        rect = self.interior.station_rect()
         return rect is not None and rect.collidepoint(position)
 
     def interior_chest_tile(self):
@@ -904,6 +970,7 @@ class GridGame:
         self.mouse_destination = None
         self.held_movement_keys.clear()
         self.chest_pending = False
+        self.crafting_pending = False
         if self.is_in_chest_range():
             self.show_chest()
             return
@@ -920,16 +987,125 @@ class GridGame:
         self.hud.open_chest(CHEST_LOOT)
         self.add_hud_message("You open the chest.")
 
+    def is_in_station_range(self):
+        station_tile = self.interior.station_tile()
+        if station_tile is None:
+            return False
+        player_tile = (round(self.player.x), round(self.player.y))
+        return max(
+            abs(player_tile[0] - station_tile[0]),
+            abs(player_tile[1] - station_tile[1]),
+        ) <= 1
+
+    def open_crafting_station(self):
+        station_tile = self.interior.station_tile()
+        if station_tile is None:
+            return
+        self.cancel_attack()
+        self.cancel_till()
+        self.cancel_seed()
+        self.mouse_move_held = False
+        self.mouse_destination = None
+        self.chest_pending = False
+        self.crafting_pending = False
+        if self.is_in_station_range():
+            self.show_crafting_station()
+            return
+        self.move_path = []
+        if not self.move_player_into_attack_range(station_tile):
+            self.add_hud_message("You can't reach the alchemy table.")
+            return
+        self.crafting_pending = True
+
+    def show_crafting_station(self):
+        self.crafting_pending = False
+        self.move_path = []
+        self.hud.open_crafting_station(self.craft_recipe)
+        self.add_hud_message("You work at the alchemy table.")
+
+    def craft_recipe(self, recipe_key):
+        recipe = CRAFTING_RECIPES.get(recipe_key)
+        if recipe is None:
+            return False
+        if not self.hud.has_items(recipe["ingredients"]):
+            self.add_hud_message("You don't have the ingredients.")
+            return False
+        self.hud.consume_items(recipe["ingredients"])
+        self.hud.add_to_inventory(
+            {
+                "name": recipe["name"],
+                "description": recipe["effect"],
+                "icon": self.hud.potion_icons[recipe_key],
+                "count": 1,
+            }
+        )
+        self.add_hud_message(f"You craft a {recipe['name'].lower()}.")
+        return True
+
+    def potion_ready(self):
+        item = self.hud.selected_item()
+        return item is not None and item.get("name") in (
+            "Healing Potion",
+            "Mana Potion",
+        )
+
+    def drink_ready_potion(self):
+        item = self.hud.selected_item()
+        if item is None:
+            return False
+        if item.get("name") == "Healing Potion":
+            if self.player.health >= self.player.max_health:
+                self.add_hud_message("Your health is already full.")
+                return True
+            self.player.health = min(self.player.max_health, self.player.health + 35)
+        elif item.get("name") == "Mana Potion":
+            if self.player.mana >= self.player.max_mana:
+                self.add_hud_message("Your mana is already full.")
+                return True
+            self.player.mana = min(self.player.max_mana, self.player.mana + 35)
+        else:
+            return False
+        self.hud.consume_selected_item()
+        self.add_hud_message(f"You drink the {item['name'].lower()}.")
+        return True
+
+    def get_rock_blocked_tiles(self):
+        """Cache the collision footprints of all placed boulders."""
+        if getattr(self, "_rock_collision_world", None) is self.world:
+            return self._rock_blocked_tiles
+        blocked = set()
+        for grid_y, row in enumerate(self.world["tiles"]):
+            for grid_x, tile in enumerate(row):
+                rock_object = tile.get("object")
+                if rock_object not in ROCK_OBJECTS:
+                    continue
+                blocked.update(
+                    (x, y)
+                    for x, y in rock_collision_tiles(
+                        grid_x,
+                        grid_y,
+                        rock_object,
+                    )
+                    if self.is_inside_grid(x, y)
+                )
+        self._rock_collision_world = self.world
+        self._rock_blocked_tiles = blocked
+        return blocked
+
     def is_blocked(self, grid_x, grid_y):
         if getattr(self, "scene", "outdoor") == "interior":
             return self.interior.is_blocked(grid_x, grid_y)
         # The cottage doorway is the one walkable tile of its footprint.
         if (grid_x, grid_y) in self.outdoor_house_doors():
             return False
+        if (grid_x, grid_y) in self.get_rock_blocked_tiles():
+            return True
         tile = self.world["tiles"][grid_y][grid_x]
+        if isinstance(tile["ground"], str) and tile["ground"] in WATER_TILE_ASSETS:
+            return True
         world_object = tile.get("object")
         # The player's tent can be walked into; its roof fades while inside.
-        blocks = world_object is not None and world_object != PLAYER_TENT_OBJECT
+        blocks = world_object not in (None, PLAYER_TENT_OBJECT, WEED_OBJECT)
         if (grid_x, grid_y) in self.footprint_blocked_tiles():
             blocks = True
         return bool(tile["tree"] or tile["practice_dummy"] or blocks)
@@ -951,6 +1127,7 @@ class GridGame:
         self.hover_tile = None
         self._footprint_blocked_tiles = None
         self.house_alpha.clear()
+        self.crafting_pending = False
         self.center_camera_on_player()
 
     def begin_scene_fade(self):
@@ -1989,6 +2166,11 @@ class GridGame:
             if self.pick_interior_chest(mouse_pos):
                 self.open_chest()
                 return True
+            if self.pick_interior_station(mouse_pos):
+                self.open_crafting_station()
+                return True
+            if self.potion_ready() and self.drink_ready_potion():
+                return True
             shift_held = (
                 pygame.display.get_init()
                 and bool(pygame.key.get_mods() & pygame.KMOD_SHIFT)
@@ -2095,6 +2277,9 @@ class GridGame:
                     self.add_hud_message("The practice dummy collapses.")
 
     def update(self, delta_seconds):
+        self.water_animation_time = (
+            getattr(self, "water_animation_time", 0.0) + delta_seconds
+        )
         hud = getattr(self, "hud", None)
         if hud is not None:
             hud.update(delta_seconds)
@@ -2196,6 +2381,15 @@ class GridGame:
                 self.show_chest()
             else:
                 self.chest_pending = False
+        if (
+            self.crafting_pending
+            and self.player.move_target is None
+            and not self.move_path
+        ):
+            if self.is_in_station_range():
+                self.show_crafting_station()
+            else:
+                self.crafting_pending = False
         self.update_attack(delta_seconds)
         self.update_till(delta_seconds)
         self.update_chop(delta_seconds)
@@ -2250,60 +2444,119 @@ class GridGame:
 
     def draw_grid(self):
         surface = self.world_surface
-        surface.fill("#111012")
-        for depth in range(GRID_WIDTH + GRID_HEIGHT - 1):
-            for grid_y in range(GRID_HEIGHT):
-                grid_x = depth - grid_y
-                if not self.is_inside_grid(grid_x, grid_y):
+        if (
+            self.ground_layer is None
+            or self.ground_layer_world is not self.world
+        ):
+            self.build_ground_layer()
+
+        viewport = pygame.Rect(
+            self.camera_x,
+            self.camera_y,
+            WINDOW_WIDTH,
+            WINDOW_HEIGHT,
+        )
+        previous_viewport = self.last_world_viewport
+        if previous_viewport is not None and previous_viewport != viewport:
+            surface.blit(
+                self.ground_layer,
+                previous_viewport.topleft,
+                previous_viewport,
+            )
+        surface.blit(self.ground_layer, viewport.topleft, viewport)
+        self.last_world_viewport = viewport.copy()
+        surface.set_clip(viewport)
+
+        dynamic_tiles = (
+            set(self.tilled_tiles)
+            | set(self.planted_tiles)
+            | set(self.sapling_tiles)
+        )
+        for grid_x, grid_y in dynamic_tiles:
+            if not self.is_inside_grid(grid_x, grid_y):
+                continue
+            tile = self.world["tiles"][grid_y][grid_x]
+            center_x, center_y = self.tile_center(grid_x, grid_y)
+            tilled = (grid_x, grid_y) in self.tilled_tiles
+
+            # Restore the original tile first so transparent crop art fully
+            # replaces its ground and any overlay, as it did before caching.
+            if tile["ground"] is None:
+                continue
+            original_ground = self.get_tile_image(tile["ground"])
+            surface.blit(
+                original_ground,
+                original_ground.get_rect(center=(center_x, center_y)),
+            )
+            if tile["overlay"] is not None and not tilled:
+                overlay = self.get_tile_image(tile["overlay"])
+                surface.blit(
+                    overlay,
+                    overlay.get_rect(center=(center_x, center_y)),
+                )
+
+            if (grid_x, grid_y) in self.sapling_tiles:
+                ground_reference = (
+                    WOOD_TILE
+                    if (grid_x, grid_y) in self.wood_tiles
+                    else SAPLING_TILE
+                )
+            elif (grid_x, grid_y) in self.planted_tiles:
+                age = self.plant_age.get((grid_x, grid_y), 0.0)
+                stage = min(5, int(age / SPINACH_STAGE_DURATION))
+                stage_images = (
+                    SEEDED_SOIL_TILE,
+                    TILLED_SEEDED_TILE,
+                    TILLED_WET_TILE,
+                    SPINACH_GROWING1_TILE,
+                    SPINACH_GROWING2_TILE,
+                    SPINACH_FULLYGROWN_TILE,
+                )
+                ground_reference = stage_images[stage]
+            elif tilled:
+                ground_reference = TILLED_SOIL_TILE
+            else:
+                continue
+            ground = self.get_tile_image(ground_reference)
+            surface.blit(ground, ground.get_rect(center=(center_x, center_y)))
+
+        if self.water_tiles_world is not self.world:
+            self.water_tiles = [
+                (grid_x, grid_y)
+                for grid_y, row in enumerate(self.world["tiles"])
+                for grid_x, tile in enumerate(row)
+                if isinstance(tile["ground"], str)
+                and tile["ground"] in WATER_TILE_ASSETS
+            ]
+            self.water_tile_set = set(self.water_tiles)
+            self.water_tiles_world = self.world
+        water_frame = int(self.water_animation_time / WATER_FRAME_DURATION)
+        for grid_x, grid_y in self.water_tiles:
+            frame_index = (water_frame + grid_x + grid_y * 2) % len(
+                WATER_ANIMATION_FRAMES
+            )
+            water = self.get_tile_image(WATER_ANIMATION_FRAMES[frame_index])
+            center = self.tile_center(grid_x, grid_y)
+            surface.blit(water, water.get_rect(center=center))
+
+        # Trace only the bank-facing sides, never the seams between water tiles.
+        for grid_x, grid_y in self.water_tiles:
+            center_x, center_y = self.tile_center(grid_x, grid_y)
+            top = (center_x, center_y - HALF_TILE_HEIGHT)
+            right = (center_x + HALF_TILE_WIDTH, center_y)
+            bottom = (center_x, center_y + HALF_TILE_HEIGHT)
+            left = (center_x - HALF_TILE_WIDTH, center_y)
+            edges = (
+                (top, right, (grid_x, grid_y - 1)),
+                (right, bottom, (grid_x + 1, grid_y)),
+                (bottom, left, (grid_x, grid_y + 1)),
+                (left, top, (grid_x - 1, grid_y)),
+            )
+            for start, end, neighbor in edges:
+                if neighbor in self.water_tile_set:
                     continue
-                center_x, center_y = self.tile_center(grid_x, grid_y)
-                points = [
-                    (center_x, center_y - HALF_TILE_HEIGHT),
-                    (center_x + HALF_TILE_WIDTH, center_y),
-                    (center_x, center_y + HALF_TILE_HEIGHT),
-                    (center_x - HALF_TILE_WIDTH, center_y),
-                ]
-                tile = self.world["tiles"][grid_y][grid_x]
-                tilled = (grid_x, grid_y) in self.tilled_tiles
-                if tile["ground"] is None:
-                    pygame.draw.polygon(surface, "#171618", points)
-                else:
-                    if (grid_x, grid_y) in self.sapling_tiles:
-                        ground_reference = (
-                            WOOD_TILE
-                            if (grid_x, grid_y) in self.wood_tiles
-                            else SAPLING_TILE
-                        )
-                    elif (grid_x, grid_y) in self.planted_tiles:
-                        age = self.plant_age.get((grid_x, grid_y), 0.0)
-                        stage = min(
-                            5,
-                            int(age / SPINACH_STAGE_DURATION),
-                        )
-                        stage_images = (
-                            SEEDED_SOIL_TILE,
-                            TILLED_SEEDED_TILE,
-                            TILLED_WET_TILE,
-                            SPINACH_GROWING1_TILE,
-                            SPINACH_GROWING2_TILE,
-                            SPINACH_FULLYGROWN_TILE,
-                        )
-                        ground_reference = stage_images[stage]
-                    elif tilled:
-                        ground_reference = TILLED_SOIL_TILE
-                    else:
-                        ground_reference = tile["ground"]
-                    ground = self.get_tile_image(ground_reference)
-                    surface.blit(
-                        ground,
-                        ground.get_rect(center=(center_x, center_y)),
-                    )
-                if tile["overlay"] is not None and not tilled:
-                    overlay = self.get_tile_image(tile["overlay"])
-                    surface.blit(
-                        overlay,
-                        overlay.get_rect(center=(center_x, center_y)),
-                    )
+                pygame.draw.line(surface, (35, 52, 34), start, end, width=2)
+                pygame.draw.aaline(surface, (66, 87, 51), start, end)
 
         if self.hover_tile is not None:
             center_x, center_y = self.tile_center(*self.hover_tile)
@@ -2438,6 +2691,10 @@ class GridGame:
                     progress,
                     direction,
                 )
+            elif drawable_type in ROCK_OBJECTS:
+                self.rock.draw(surface, ground_position, drawable_type)
+            elif drawable_type == WEED_OBJECT:
+                self.weed.draw(surface, ground_position)
             elif drawable_type == "practice_dummy":
                 self.practice_dummy.draw(surface, ground_position)
             elif drawable_type in FENCE_VARIANTS:
@@ -2506,6 +2763,7 @@ class GridGame:
                 alpha=alpha,
             )
         self.draw_particles(surface)
+        surface.set_clip(None)
         self.screen.blit(
             surface,
             (0, 0),
@@ -2547,7 +2805,12 @@ class GridGame:
             self.fade_surface.set_alpha(round(self.scene_fade_alpha))
             self.screen.blit(self.fade_surface, (0, 0))
         self.hud.draw(self.screen, self.player, self.world, self.scene)
-        if self.hovered_interactable():
+        ui_open = self.hud.panel_key is not None or self.hud.chest_panel.is_open
+        interacting = (
+            self.crafting_pending
+            or self.chest_pending
+        )
+        if interacting or (not ui_open and self.hovered_interactable()):
             cursor_image = self.cursor_interact_image
             cursor_hotspot = CURSOR_INTERACT_HOTSPOT
         else:
