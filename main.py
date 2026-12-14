@@ -17,7 +17,14 @@ from obj.house.house import (
     house_door_tile,
 )
 from obj.house.interior import HouseInterior
-from obj.hud.hud import CRAFTING_RECIPES, Hud
+from obj.hud.hud import (
+    CRAFTING_RECIPES,
+    DIABLO_FONT_PATH,
+    EMPTY_CAN_ICON_PATH,
+    Hud,
+    WATERING_CAN_CAPACITY,
+    WATERED_CAN_ICON_PATH,
+)
 from obj.interior.chest import CHEST_LOOT
 from obj.player.player import ATTACK_MANA_COST, Player
 from obj.rock.rock import (
@@ -94,12 +101,25 @@ TILLED_WET_TILE = "assets/tiles/settlement/tilled_wet.png"
 # Tilled soil with the sown seeds showing, so a planted patch reads at a glance.
 SEEDED_SOIL_TILE = "assets/tiles/settlement/seeded.png"
 TILLED_SEEDED_TILE = "assets/tiles/settlement/tilled_seeded.png"
+TILLED_SEED_TILE = "assets/tiles/settlement/tilled_seed_tile.png"
+WETTED_SEED_TILE = "assets/tiles/settlement/wetted_seed_tile.png"
 # Growth stages for a planted spinach patch, in order.
+SPINACH_GROWING_TILE = "assets/tiles/settlement/spinach_growing_tile.png"
 SPINACH_GROWING1_TILE = "assets/tiles/settlement/spinach_growing1.png"
 SPINACH_GROWING2_TILE = "assets/tiles/settlement/spinach_growing2.png"
-SPINACH_FULLYGROWN_TILE = "assets/tiles/settlement/spinach_fullygrown.png"
-# Seconds each growth stage lasts before advancing to the next.
+SPINACH_FULLYGROWN_TILE = "assets/tiles/settlement/fully_grown_spinach_tile.png"
+# Each stage needs this much watered time; soil dries between waterings.
 SPINACH_STAGE_DURATION = 20.0
+SOIL_MOISTURE_DURATION = 30.0
+SPINACH_GROWTH_STAGES = (
+    SEEDED_SOIL_TILE,
+    TILLED_SEED_TILE,
+    TILLED_SEED_TILE,
+    SPINACH_GROWING_TILE,
+    SPINACH_GROWING1_TILE,
+    SPINACH_GROWING2_TILE,
+    SPINACH_FULLYGROWN_TILE,
+)
 SEED_ITEM_NAME = "Spinach Seeds"
 # Planting reuses the hoe swing, so it keeps the tilling rhythm.
 PLANT_ACTION_INTERVAL = 1.0
@@ -118,7 +138,7 @@ CURSOR_INTERACT_IMAGE_PATH = "assets/HUD/cursor_hourglass.png"
 CURSOR_INTERACT_HOTSPOT = (11, 17)
 
 # Day / night cycle and calendar.
-DAY_LENGTH_SECONDS = 120.0
+DAY_LENGTH_SECONDS = 600.0
 DAYS_PER_SEASON = 3
 SEASONS = ("Spring", "Summer", "Fall", "Winter")
 # Soft colour wash applied over the world for each season, so the calendar
@@ -315,6 +335,7 @@ class GridGame:
         self.last_world_viewport = None
         self.camera_x = 0
         self.camera_y = 0
+        self.zoom = 1.0
 
         self.world = load_world()
         self.water_tiles = []
@@ -365,8 +386,17 @@ class GridGame:
         self.attack_effect_target = None
         self.till_target = None
         self.till_cooldown = 0.0
+        self.refill_target = None
+        self.refill_remaining = 0.0
+        self.refill_elapsed = 0.0
+        self.refill_animation_image = None
+        self.water_target = None
+        self.water_remaining = 0.0
+        self.watered_tiles = set()
+        self.tile_moisture = {}
         self.plant_target = None
         self.plant_cooldown = 0.0
+        self.harvest_target = None
         self.chop_target = None
         self.chopping_target = None
         self.axe_target = None
@@ -403,6 +433,8 @@ class GridGame:
         self.planted_tiles = {}
         # Seconds elapsed since each tile was planted, driving growth stages.
         self.plant_age = {}
+        self.plant_dry_days = {}
+        self.plant_watered_today = set()
         # Tiles that currently hold a planted sapling.
         self.sapling_tiles = set()
         self.saplings = self.sapling_tiles
@@ -417,6 +449,20 @@ class GridGame:
 
         # Day / night cycle and calendar state.
         self.day_length = DAY_LENGTH_SECONDS
+        self.daily_enemy_kills = 0
+        self.daily_items_sold = 0
+        self.sleep_pending = False
+        self.sleep_prompt_open = False
+        self.sleep_transition = None
+        self.sleep_transition_elapsed = 0.0
+        self.sleep_fade_alpha = 0
+        self.sleep_summary = None
+        self.sleep_yes_rect = pygame.Rect(0, 0, 0, 0)
+        self.sleep_no_rect = pygame.Rect(0, 0, 0, 0)
+        self.sleep_continue_rect = pygame.Rect(0, 0, 0, 0)
+        self.sleep_title_font = pygame.font.Font(str(DIABLO_FONT_PATH), 22)
+        self.sleep_body_font = pygame.font.Font(str(DIABLO_FONT_PATH), 15)
+        self.sleep_button_font = pygame.font.Font(str(DIABLO_FONT_PATH), 14)
         # The first day begins at 7:00 AM instead of midnight.
         self.world_time = DAY_LENGTH_SECONDS * 7.0 / 24.0
         self._sync_time_state()
@@ -428,6 +474,37 @@ class GridGame:
             add = getattr(hud, "add_message", None)
             if callable(add):
                 add(text)
+
+    def record_enemy_kill(self, count=1):
+        self.daily_enemy_kills += max(0, int(count))
+
+    def record_items_sold(self, count=1):
+        self.daily_items_sold += max(0, int(count))
+
+    def process_sleep_crops(self):
+        dead_crops = []
+        growth_cap = SPINACH_STAGE_DURATION * (len(SPINACH_GROWTH_STAGES) - 1)
+        for tile in list(self.planted_tiles):
+            if tile in self.plant_watered_today:
+                self.plant_dry_days[tile] = 0
+                overnight_growth = SPINACH_STAGE_DURATION * 1.5
+            else:
+                self.plant_dry_days[tile] = self.plant_dry_days.get(tile, 0) + 1
+                overnight_growth = SPINACH_STAGE_DURATION * 0.5
+            self.plant_age[tile] = min(
+                growth_cap,
+                self.plant_age.get(tile, 0.0) + overnight_growth,
+            )
+            if self.plant_dry_days[tile] >= 3:
+                dead_crops.append(tile)
+        for tile in dead_crops:
+            self.planted_tiles.pop(tile, None)
+            self.plant_age.pop(tile, None)
+            self.plant_dry_days.pop(tile, None)
+            self.tile_moisture.pop(tile, None)
+            self.watered_tiles.discard(tile)
+            self.add_hud_message("A spinach crop withered from lack of water.")
+        self.plant_watered_today.clear()
 
     def _sync_time_state(self):
         day_length = getattr(self, "day_length", DAY_LENGTH_SECONDS)
@@ -578,9 +655,17 @@ class GridGame:
         self.ground_layer_world = self.world
 
     def camera_limits(self):
+        view_width, view_height = self.camera_view_size()
         return (
-            max(0, WORLD_PIXEL_WIDTH - WINDOW_WIDTH),
-            max(0, WORLD_PIXEL_HEIGHT - WINDOW_HEIGHT),
+            max(0, WORLD_PIXEL_WIDTH - view_width),
+            max(0, WORLD_PIXEL_HEIGHT - view_height),
+        )
+
+    def camera_view_size(self):
+        zoom = max(0.8, min(1.6, float(getattr(self, "zoom", 1.0))))
+        return (
+            max(1, round(WINDOW_WIDTH / zoom)),
+            max(1, round(WINDOW_HEIGHT / zoom)),
         )
 
     def clamp_camera(self, camera_x, camera_y):
@@ -595,16 +680,19 @@ class GridGame:
             self.player.x,
             self.player.y,
         )
+        view_width, view_height = self.camera_view_size()
         self.camera_x, self.camera_y = self.clamp_camera(
-            player_x - WINDOW_WIDTH / 2,
-            player_y - WINDOW_HEIGHT / 2,
+            player_x - view_width / 2,
+            player_y - view_height / 2,
         )
 
     def screen_to_world(self, position):
         """Convert window coordinates into world-surface coordinates."""
         return (
-            position[0] + getattr(self, "camera_x", 0),
-            position[1] + getattr(self, "camera_y", 0),
+            position[0] / max(0.8, getattr(self, "zoom", 1.0))
+            + getattr(self, "camera_x", 0),
+            position[1] / max(0.8, getattr(self, "zoom", 1.0))
+            + getattr(self, "camera_y", 0),
         )
 
     @staticmethod
@@ -698,6 +786,129 @@ class GridGame:
         item = hud.selected_item()
         return item is not None and item.get("name") == AXE_ITEM_NAME
 
+    def watering_can_ready(self):
+        hud = getattr(self, "hud", None)
+        item = hud.selected_item() if hud is not None else None
+        return item is not None and item.get("name") == "Watering Can"
+
+    @staticmethod
+    def watering_can_charges(item):
+        if item is None:
+            return 0
+        if "water_charges" in item:
+            return max(0, min(WATERING_CAN_CAPACITY, int(item["water_charges"])))
+        return WATERING_CAN_CAPACITY if item.get("filled") else 0
+
+    def start_refill(self, target):
+        if not self.watering_can_ready():
+            return False
+        item = self.hud.selected_item()
+        if self.watering_can_charges(item) >= WATERING_CAN_CAPACITY:
+            self.add_hud_message("Your watering can is already full.")
+            return True
+        self.cancel_attack()
+        self.cancel_till()
+        self.cancel_seed()
+        self.cancel_chop()
+        self.mouse_move_held = False
+        self.mouse_destination = None
+        if not self.move_player_into_attack_range(target):
+            self.add_hud_message("You cannot reach the water from here.")
+            return True
+        self.refill_target = target
+        self.refill_remaining = 0.0
+        self.refill_elapsed = 0.0
+        if self.refill_animation_image is None:
+            self.refill_animation_image = pygame.image.load(
+                str(WATERED_CAN_ICON_PATH)
+            ).convert_alpha()
+        return True
+
+    def update_refill(self, delta_seconds):
+        if self.refill_target is None:
+            return
+        if not self.is_in_attack_range(self.refill_target):
+            if self.player.move_target is not None or self.move_path:
+                return
+            self.refill_target = None
+            return
+        if self.refill_remaining <= 0.0:
+            self.refill_remaining = 1.25
+        self.refill_elapsed += delta_seconds
+        self.refill_remaining -= delta_seconds
+        if self.refill_remaining > 0.0:
+            return
+        item = self.hud.selected_item()
+        if item is not None and item.get("name") == "Watering Can":
+            item["water_charges"] = WATERING_CAN_CAPACITY
+            item["filled"] = True
+            item["icon"] = self.refill_animation_image
+            item["description"] = f"Watering can: {WATERING_CAN_CAPACITY}/{WATERING_CAN_CAPACITY} uses."
+            self.add_hud_message(f"You fill the watering can ({WATERING_CAN_CAPACITY} uses).")
+        self.refill_target = None
+
+    def start_water_tile(self, target):
+        item = self.hud.selected_item() if self.hud is not None else None
+        if (
+            item is None
+            or item.get("name") != "Watering Can"
+            or self.watering_can_charges(item) <= 0
+            or target not in self.tilled_tiles
+            or target in self.watered_tiles
+            or target in self.sapling_tiles
+        ):
+            return False
+        self.cancel_attack()
+        self.cancel_till()
+        self.cancel_seed()
+        self.cancel_chop()
+        self.mouse_move_held = False
+        self.mouse_destination = None
+        if not self.move_player_into_attack_range(target):
+            self.add_hud_message("You cannot reach that soil.")
+            return True
+        self.water_target = target
+        self.water_remaining = 1.0
+        self.refill_elapsed = 0.0
+        if self.refill_animation_image is None:
+            self.refill_animation_image = pygame.image.load(
+                str(WATERED_CAN_ICON_PATH)
+            ).convert_alpha()
+        return True
+
+    def update_water_tile(self, delta_seconds):
+        if self.water_target is None:
+            return
+        if not self.is_in_attack_range(self.water_target):
+            if self.player.move_target is not None or self.move_path:
+                return
+            self.water_target = None
+            return
+        self.refill_elapsed += delta_seconds
+        self.water_remaining -= delta_seconds
+        if self.water_remaining > 0.0:
+            return
+        item = self.hud.selected_item()
+        if item is not None and item.get("name") == "Watering Can" and self.watering_can_charges(item) > 0:
+            self.watered_tiles.add(self.water_target)
+            self.tile_moisture[self.water_target] = SOIL_MOISTURE_DURATION
+            if self.water_target in self.planted_tiles:
+                self.plant_watered_today.add(self.water_target)
+            item["water_charges"] = self.watering_can_charges(item) - 1
+            item["filled"] = item["water_charges"] > 0
+            item["icon"] = (
+                self.refill_animation_image
+                if item["filled"]
+                else EMPTY_CAN_ICON_PATH
+            )
+            item["description"] = (
+                f"Watering can: {item['water_charges']}/{WATERING_CAN_CAPACITY} uses."
+                if item["filled"]
+                else "An empty watering can. Refill it at the river."
+            )
+            self.add_hud_message("You water the tilled soil.")
+        self.water_target = None
+
     # Aliases for callers that name the action instead of the tool.
     chop_ready = axe_ready
     chopping_ready = axe_ready
@@ -738,6 +949,59 @@ class GridGame:
         if (grid_x, grid_y) not in self.tilled_tiles:
             return False
         return (grid_x, grid_y) not in self.planted_tiles
+
+    def is_spinach_ready(self, target):
+        planted_tiles = getattr(self, "planted_tiles", {})
+        if target not in planted_tiles:
+            return False
+        age = getattr(self, "plant_age", {}).get(target, 0.0)
+        return age >= SPINACH_STAGE_DURATION * (len(SPINACH_GROWTH_STAGES) - 1)
+
+    def start_harvest(self, target):
+        if not self.is_spinach_ready(target):
+            return False
+        self.cancel_attack()
+        self.cancel_till()
+        self.cancel_seed()
+        self.cancel_chop()
+        self.mouse_move_held = False
+        self.mouse_destination = None
+        if not self.move_player_into_attack_range(target):
+            self.add_hud_message("You cannot reach the spinach.")
+            return True
+        self.harvest_target = target
+        return True
+
+    def update_harvest(self):
+        target = self.harvest_target
+        if target is None:
+            return
+        if not self.is_spinach_ready(target):
+            self.harvest_target = None
+            return
+        if not self.is_in_attack_range(target):
+            if self.player.move_target is not None or self.move_path:
+                return
+            self.harvest_target = None
+            return
+        self.player.till(
+            target[0] - self.player.x,
+            target[1] - self.player.y,
+        )
+        self.hud.add_to_inventory({
+            "name": "Spinach",
+            "description": "Fresh spinach harvested from your garden.",
+            "icon": "assets/HUD/spinach.png",
+            "count": 1,
+        })
+        self.planted_tiles.pop(target, None)
+        self.plant_age.pop(target, None)
+        self.plant_dry_days.pop(target, None)
+        self.plant_watered_today.discard(target)
+        self.tile_moisture.pop(target, None)
+        self.watered_tiles.discard(target)
+        self.add_hud_message("You harvest fresh spinach.")
+        self.harvest_target = None
 
     def is_sapling_plantable(self, grid_x, grid_y):
         """Tilled soil that does not already hold a sapling can take one."""
@@ -875,6 +1139,8 @@ class GridGame:
     def update_mouse_move(self, destination):
         if (
             not self.mouse_move_held
+            or getattr(self, "refill_target", None) is not None
+            or getattr(self, "water_target", None) is not None
             or self.attack_target is not None
             or destination is None
             or destination == self.mouse_destination
@@ -911,16 +1177,34 @@ class GridGame:
         return doors
 
     def hovered_interactable(self):
-        """True while the mouse points at a doorway, chest or choppable tree."""
+        """Whether the hovered tile has an action available for the selected tool."""
         if self.hover_tile is None:
             return False
         if getattr(self, "scene", "outdoor") == "interior":
             if self.hover_tile == self.interior.door_tile:
                 return True
             mouse_position = self.screen_to_world(pygame.mouse.get_pos())
-            return self.pick_interior_chest(mouse_position)
+            return (
+                self.pick_interior_chest(mouse_position)
+                or self.pick_interior_station(mouse_position)
+                or self.pick_interior_bed(mouse_position)
+            )
         if self.hover_tile in self.outdoor_house_doors():
             return True
+        if self.is_spinach_ready(self.hover_tile):
+            return True
+        if self.watering_can_ready():
+            item = self.hud.selected_item()
+            charges = self.watering_can_charges(item)
+            if charges < WATERING_CAN_CAPACITY and self.hover_tile in self.water_tile_set:
+                return True
+            if (
+                charges > 0
+                and self.hover_tile in self.tilled_tiles
+                and self.hover_tile not in self.watered_tiles
+                and self.hover_tile not in self.sapling_tiles
+            ):
+                return True
         # A tree reads as interactable while the axe is readied, so the cursor
         # swaps to the interaction variant over it.
         try:
@@ -942,6 +1226,181 @@ class GridGame:
             return False
         rect = self.interior.station_rect()
         return rect is not None and rect.collidepoint(position)
+
+    def pick_interior_bed(self, position):
+        if getattr(self, "scene", "outdoor") != "interior":
+            return False
+        rect = self.interior.bed_rect()
+        return rect is not None and rect.collidepoint(position)
+
+    def is_in_bed_range(self):
+        bed_piece = self.interior.bed_piece
+        if bed_piece is None or not bed_piece["tiles"]:
+            return False
+        player_tile = (round(self.player.x), round(self.player.y))
+        return any(
+            max(abs(player_tile[0] - tile[0]), abs(player_tile[1] - tile[1])) <= 1
+            for tile in bed_piece["tiles"]
+        )
+
+    def start_bed_interaction(self):
+        self.cancel_attack()
+        self.cancel_till()
+        self.cancel_seed()
+        self.cancel_chop()
+        self.mouse_move_held = False
+        self.mouse_destination = None
+        if self.is_in_bed_range():
+            self.sleep_prompt_open = True
+            self.sleep_pending = False
+            return
+        bed_tile = self.interior.bed_tile()
+        if bed_tile is None or not self.move_player_into_attack_range(bed_tile):
+            self.add_hud_message("You cannot reach the bed.")
+            return
+        self.sleep_pending = True
+
+    def choose_sleep(self, confirm):
+        self.sleep_prompt_open = False
+        if not confirm:
+            self.sleep_pending = False
+            return
+        self.sleep_transition = "fade_out"
+        self.sleep_transition_elapsed = 0.0
+        self.sleep_fade_alpha = 0
+
+    def update_sleep_transition(self, delta_seconds):
+        phase = self.sleep_transition
+        if phase not in ("fade_out", "fade_in"):
+            return
+        duration = 2.4
+        self.sleep_transition_elapsed += delta_seconds
+        progress = min(1.0, self.sleep_transition_elapsed / duration)
+        smooth = progress * progress * (3.0 - 2.0 * progress)
+        if phase == "fade_out":
+            self.sleep_fade_alpha = round(255 * smooth)
+            if progress >= 1.0:
+                day_length = float(self.day_length)
+                next_day = int(self.world_time // day_length) + 1
+                self.world_time = next_day * day_length + day_length * 7.0 / 24.0
+                self.process_sleep_crops()
+                self._sync_time_state()
+                self.hud.time_info = self._time_info_dict()
+                self.sleep_summary = {
+                    "enemies": self.daily_enemy_kills,
+                    "sold": self.daily_items_sold,
+                }
+                self.sleep_transition = "summary"
+        else:
+            self.sleep_fade_alpha = round(255 * (1.0 - smooth))
+            if progress >= 1.0:
+                self.sleep_fade_alpha = 0
+                self.sleep_transition = None
+                self.daily_enemy_kills = 0
+                self.daily_items_sold = 0
+                self.sleep_summary = None
+
+    def handle_sleep_ui_event(self, event):
+        if event.type == pygame.KEYDOWN:
+            if self.sleep_prompt_open:
+                if event.key in (pygame.K_y, pygame.K_RETURN, pygame.K_KP_ENTER):
+                    self.choose_sleep(True)
+                elif event.key in (pygame.K_n, pygame.K_ESCAPE):
+                    self.choose_sleep(False)
+            elif self.sleep_transition == "summary" and event.key in (
+                pygame.K_RETURN,
+                pygame.K_KP_ENTER,
+                pygame.K_SPACE,
+            ):
+                self.sleep_transition = "fade_in"
+                self.sleep_transition_elapsed = 0.0
+        elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            if self.sleep_prompt_open:
+                if self.sleep_yes_rect.collidepoint(event.pos):
+                    self.choose_sleep(True)
+                elif self.sleep_no_rect.collidepoint(event.pos):
+                    self.choose_sleep(False)
+            elif (
+                self.sleep_transition == "summary"
+                and self.sleep_continue_rect.collidepoint(event.pos)
+            ):
+                self.sleep_transition = "fade_in"
+                self.sleep_transition_elapsed = 0.0
+        return True
+
+    def draw_sleep_panel(self, panel, title_text):
+        pygame.draw.rect(self.screen, (12, 9, 7), panel.inflate(8, 8))
+        pygame.draw.rect(self.screen, (35, 25, 17), panel)
+        pygame.draw.rect(self.screen, (142, 111, 63), panel, 2)
+        pygame.draw.rect(self.screen, (66, 49, 31), panel.inflate(-10, -10), 1)
+        for corner in (
+            (panel.left + 8, panel.top + 8),
+            (panel.right - 9, panel.top + 8),
+            (panel.left + 8, panel.bottom - 9),
+            (panel.right - 9, panel.bottom - 9),
+        ):
+            pygame.draw.polygon(
+                self.screen,
+                (175, 137, 76),
+                ((corner[0], corner[1] - 4), (corner[0] + 4, corner[1]),
+                 (corner[0], corner[1] + 4), (corner[0] - 4, corner[1])),
+            )
+        title = self.sleep_title_font.render(title_text, True, (222, 190, 129))
+        self.screen.blit(title, title.get_rect(center=(panel.centerx, panel.top + 37)))
+        pygame.draw.line(
+            self.screen,
+            (105, 79, 47),
+            (panel.left + 28, panel.top + 66),
+            (panel.right - 28, panel.top + 66),
+            1,
+        )
+
+    def draw_sleep_button(self, rect, label):
+        pygame.draw.rect(self.screen, (15, 11, 8), rect.move(0, 2))
+        pygame.draw.rect(self.screen, (57, 42, 27), rect)
+        pygame.draw.rect(self.screen, (139, 105, 58), rect, 1)
+        pygame.draw.rect(self.screen, (83, 61, 37), rect.inflate(-4, -4), 1)
+        text = self.sleep_button_font.render(label, True, (220, 207, 181))
+        self.screen.blit(text, text.get_rect(center=rect.center))
+
+    def draw_sleep_ui(self):
+        if self.sleep_prompt_open:
+            veil = pygame.Surface((WINDOW_WIDTH, WINDOW_HEIGHT), pygame.SRCALPHA)
+            veil.fill((0, 0, 0, 175))
+            self.screen.blit(veil, (0, 0))
+            panel = pygame.Rect(0, 0, 370, 170)
+            panel.center = (WINDOW_WIDTH // 2, WINDOW_HEIGHT // 2)
+            self.draw_sleep_panel(panel, "Rest for the Night")
+            body = self.sleep_body_font.render(
+                "Do you want to skip the night?", True, (196, 185, 163)
+            )
+            self.screen.blit(body, body.get_rect(center=(panel.centerx, panel.top + 86)))
+            self.sleep_yes_rect = pygame.Rect(panel.left + 58, panel.bottom - 51, 100, 32)
+            self.sleep_no_rect = pygame.Rect(panel.right - 158, panel.bottom - 51, 100, 32)
+            self.draw_sleep_button(self.sleep_yes_rect, "Yes")
+            self.draw_sleep_button(self.sleep_no_rect, "No")
+            return
+
+        if self.sleep_transition == "summary":
+            veil = pygame.Surface((WINDOW_WIDTH, WINDOW_HEIGHT), pygame.SRCALPHA)
+            veil.fill((0, 0, 0, 230))
+            self.screen.blit(veil, (0, 0))
+            panel = pygame.Rect(0, 0, 370, 205)
+            panel.center = (WINDOW_WIDTH // 2, WINDOW_HEIGHT // 2)
+            self.draw_sleep_panel(panel, "Morning Report")
+            stats = self.sleep_summary or {"enemies": 0, "sold": 0}
+            for offset, label in (
+                (100, f"Enemies defeated: {stats['enemies']}"),
+                (130, f"Items sold: {stats['sold']}"),
+            ):
+                line = self.sleep_body_font.render(label, True, (196, 185, 163))
+                self.screen.blit(line, line.get_rect(center=(panel.centerx, panel.top + offset)))
+            self.sleep_continue_rect = pygame.Rect(panel.centerx - 70, panel.bottom - 47, 140, 30)
+            self.draw_sleep_button(self.sleep_continue_rect, "Continue")
+        elif self.sleep_transition in ("fade_out", "fade_in"):
+            veil = pygame.Surface((WINDOW_WIDTH, WINDOW_HEIGHT), pygame.SRCALPHA)
+            veil.fill((0, 0, 0, self.sleep_fade_alpha))
+            self.screen.blit(veil, (0, 0))
 
     def interior_chest_tile(self):
         piece = self.interior.chest_piece
@@ -1043,7 +1502,8 @@ class GridGame:
         return True
 
     def potion_ready(self):
-        item = self.hud.selected_item()
+        hud = getattr(self, "hud", None)
+        item = hud.selected_item() if hud is not None else None
         return item is not None and item.get("name") in (
             "Healing Potion",
             "Mana Potion",
@@ -1476,6 +1936,8 @@ class GridGame:
         self.plant_cooldown = PLANT_ACTION_INTERVAL
         self.planted_tiles[(grid_x, grid_y)] = 0
         self.plant_age[(grid_x, grid_y)] = 0.0
+        self.plant_dry_days[(grid_x, grid_y)] = 0
+        self.plant_watered_today.discard((grid_x, grid_y))
         self.add_hud_message("You sow spinach seeds.")
         self.hud.consume_selected_item()
         self.plant_target = None
@@ -2122,6 +2584,11 @@ class GridGame:
     def handle_event(self, event):
         if event.type == pygame.QUIT:
             return False
+        if (
+            getattr(self, "sleep_prompt_open", False)
+            or getattr(self, "sleep_transition", None) is not None
+        ):
+            return self.handle_sleep_ui_event(event)
         hud = getattr(self, "hud", None)
         if hud is not None:
             if hud.handle_event(event):
@@ -2133,6 +2600,12 @@ class GridGame:
                 pygame.MOUSEBUTTONUP,
             ):
                 return True
+        if event.type == pygame.MOUSEWHEEL:
+            if hud is None or not hud.is_over_ui(pygame.mouse.get_pos()):
+                step = 1.1 if event.y > 0 else (1 / 1.1 if event.y < 0 else 1.0)
+                self.zoom = max(0.8, min(1.6, self.zoom * step))
+                self.center_camera_on_player()
+            return True
         if event.type == pygame.KEYDOWN:
             if event.key == pygame.K_ESCAPE:
                 return False
@@ -2169,6 +2642,9 @@ class GridGame:
             if self.pick_interior_station(mouse_pos):
                 self.open_crafting_station()
                 return True
+            if self.pick_interior_bed(mouse_pos):
+                self.start_bed_interaction()
+                return True
             if self.potion_ready() and self.drink_ready_potion():
                 return True
             shift_held = (
@@ -2194,6 +2670,21 @@ class GridGame:
             if target is None:
                 self.cancel_attack()
                 destination = self.pick_tile(*mouse_pos)
+                if destination is not None and self.start_harvest(destination):
+                    return True
+                if (
+                    destination is not None
+                    and self.watering_can_ready()
+                    and self.start_water_tile(destination)
+                ):
+                    return True
+                if (
+                    destination is not None
+                    and self.watering_can_ready()
+                    and destination in self.water_tile_set
+                ):
+                    self.start_refill(destination)
+                    return True
                 # A farming click targets the tile under the cursor, then walks
                 # the player into range before acting on that same tile.
                 if (
@@ -2285,6 +2776,11 @@ class GridGame:
             hud.update(delta_seconds)
             if hud.is_modal():
                 return
+        if self.sleep_prompt_open:
+            return
+        if self.sleep_transition is not None:
+            self.update_sleep_transition(delta_seconds)
+            return
         # Advance the day / night cycle while the game is running.
         self.world_time = getattr(self, "world_time", 0.0) + delta_seconds
         self._sync_time_state()
@@ -2338,11 +2834,14 @@ class GridGame:
         follow_tile = self.hover_tile
         if follow_tile is None and self.mouse_move_held and not over_hud:
             follow_tile = self.nearest_tile(*mouse_pos)
-        self.update_mouse_move(follow_tile)
+        if self.refill_target is None and self.water_target is None:
+            self.update_mouse_move(follow_tile)
         if (
             self.player.move_target is None
             and not self.move_path
             and self.held_movement_keys
+            and self.refill_target is None
+            and self.water_target is None
             and not self.is_player_attacking()
         ):
             direction = self.pressed_direction()
@@ -2390,16 +2889,37 @@ class GridGame:
                 self.show_crafting_station()
             else:
                 self.crafting_pending = False
+        if (
+            self.sleep_pending
+            and self.player.move_target is None
+            and not self.move_path
+        ):
+            if self.is_in_bed_range():
+                self.sleep_pending = False
+                self.sleep_prompt_open = True
+            else:
+                self.sleep_pending = False
         self.update_attack(delta_seconds)
+        self.update_refill(delta_seconds)
+        self.update_water_tile(delta_seconds)
         self.update_till(delta_seconds)
         self.update_chop(delta_seconds)
         self.update_seed(delta_seconds)
-        # Age planted spinach patches so they progress through growth stages.
-        for _tile in list(self.plant_age):
-            self.plant_age[_tile] = min(
-                SPINACH_STAGE_DURATION * 5,
-                self.plant_age[_tile] + delta_seconds,
-            )
+        self.update_harvest()
+        # Soil dries gradually. Spinach only accumulates growth while its
+        # tile remains moist, so it stalls until the player waters it again.
+        for _tile, remaining in list(self.tile_moisture.items()):
+            remaining = max(0.0, remaining - delta_seconds)
+            if remaining <= 0.0:
+                self.tile_moisture.pop(_tile, None)
+                self.watered_tiles.discard(_tile)
+                continue
+            self.tile_moisture[_tile] = remaining
+            if _tile in self.plant_age:
+                self.plant_age[_tile] = min(
+                    SPINACH_STAGE_DURATION * (len(SPINACH_GROWTH_STAGES) - 1),
+                    self.plant_age[_tile] + delta_seconds,
+                )
         self.update_scene_transitions()
         self.update_scene_fade(delta_seconds)
         self.update_house_fades(delta_seconds)
@@ -2408,8 +2928,8 @@ class GridGame:
     def draw_night_overlay(self):
         """Darken the screen at night, leaving a lit circle around the player."""
         center_x, center_y = self.tile_center(self.player.x, self.player.y)
-        screen_cx = int(center_x - self.camera_x)
-        screen_cy = int(center_y - self.camera_y)
+        screen_cx = int((center_x - self.camera_x) * self.zoom)
+        screen_cy = int((center_y - self.camera_y) * self.zoom)
         overlay = pygame.Surface(
             (WINDOW_WIDTH, WINDOW_HEIGHT),
             pygame.SRCALPHA,
@@ -2427,7 +2947,7 @@ class GridGame:
         if base <= 0:
             return
         overlay.fill((0, 0, 0, int(round(base))))
-        radius = int(float(self.vision_radius))
+        radius = int(float(self.vision_radius) * self.zoom)
         steps = max(1, radius // 2)
         for i in range(steps, -1, -1):
             r = int(radius * i / steps)
@@ -2450,11 +2970,12 @@ class GridGame:
         ):
             self.build_ground_layer()
 
+        view_width, view_height = self.camera_view_size()
         viewport = pygame.Rect(
             self.camera_x,
             self.camera_y,
-            WINDOW_WIDTH,
-            WINDOW_HEIGHT,
+            view_width,
+            view_height,
         )
         previous_viewport = self.last_world_viewport
         if previous_viewport is not None and previous_viewport != viewport:
@@ -2469,6 +2990,7 @@ class GridGame:
 
         dynamic_tiles = (
             set(self.tilled_tiles)
+            | set(self.watered_tiles)
             | set(self.planted_tiles)
             | set(self.sapling_tiles)
         )
@@ -2503,22 +3025,85 @@ class GridGame:
                 )
             elif (grid_x, grid_y) in self.planted_tiles:
                 age = self.plant_age.get((grid_x, grid_y), 0.0)
-                stage = min(5, int(age / SPINACH_STAGE_DURATION))
-                stage_images = (
-                    SEEDED_SOIL_TILE,
-                    TILLED_SEEDED_TILE,
-                    TILLED_WET_TILE,
-                    SPINACH_GROWING1_TILE,
-                    SPINACH_GROWING2_TILE,
-                    SPINACH_FULLYGROWN_TILE,
+                stage = min(
+                    len(SPINACH_GROWTH_STAGES) - 1,
+                    int(age / SPINACH_STAGE_DURATION),
                 )
-                ground_reference = stage_images[stage]
+                ground_reference = SPINACH_GROWTH_STAGES[stage]
             elif tilled:
-                ground_reference = TILLED_SOIL_TILE
+                ground_reference = (
+                    TILLED_WET_TILE
+                    if (grid_x, grid_y) in self.watered_tiles
+                    else TILLED_SOIL_TILE
+                )
             else:
                 continue
             ground = self.get_tile_image(ground_reference)
             surface.blit(ground, ground.get_rect(center=(center_x, center_y)))
+            if self.is_spinach_ready((grid_x, grid_y)):
+                float_offset = math.sin(self.water_animation_time * 3.0) * 4.0
+                marker_center = (
+                    center_x,
+                    round(center_y - HALF_TILE_HEIGHT - 14 + float_offset),
+                )
+                pygame.draw.circle(surface, (245, 194, 63), marker_center, 8)
+                pygame.draw.circle(surface, (91, 63, 20), marker_center, 8, 1)
+                pygame.draw.line(
+                    surface,
+                    (74, 52, 22),
+                    (marker_center[0], marker_center[1] - 4),
+                    (marker_center[0], marker_center[1] + 1),
+                    2,
+                )
+                pygame.draw.circle(
+                    surface,
+                    (74, 52, 22),
+                    (marker_center[0], marker_center[1] + 4),
+                    1,
+                )
+            crop_tile = (grid_x, grid_y)
+            if (
+                crop_tile in self.planted_tiles
+                and crop_tile in self.tile_moisture
+                and stage < 3
+            ):
+                moisture = self.tile_moisture[crop_tile] / SOIL_MOISTURE_DURATION
+                wet_seed = self.get_tile_image(WETTED_SEED_TILE).copy()
+                wet_seed.set_alpha(round(255 * max(0.0, min(1.0, moisture))))
+                surface.blit(
+                    wet_seed,
+                    wet_seed.get_rect(center=(center_x, center_y)),
+                )
+            if (
+                tilled
+                and (grid_x, grid_y) in self.watered_tiles
+                and (grid_x, grid_y) not in self.planted_tiles
+            ):
+                # A faint cool sheen and a few highlights make the wet furrows
+                # read as freshly watered while keeping the original tile art.
+                sheen = pygame.Surface(
+                    (TILE_WIDTH, TILE_HEIGHT), pygame.SRCALPHA
+                )
+                wet_diamond = (
+                    (TILE_WIDTH // 2, 2),
+                    (TILE_WIDTH - 2, TILE_HEIGHT // 2),
+                    (TILE_WIDTH // 2, TILE_HEIGHT - 2),
+                    (2, TILE_HEIGHT // 2),
+                )
+                pygame.draw.polygon(sheen, (68, 125, 151, 30), wet_diamond)
+                for shine_x, shine_y in (
+                    (TILE_WIDTH // 2 - 17, TILE_HEIGHT // 2 - 8),
+                    (TILE_WIDTH // 2 + 10, TILE_HEIGHT // 2 + 5),
+                    (TILE_WIDTH // 2 + 27, TILE_HEIGHT // 2 - 2),
+                ):
+                    pygame.draw.line(
+                        sheen,
+                        (171, 208, 211, 100),
+                        (shine_x, shine_y),
+                        (shine_x + 5, shine_y - 2),
+                        width=1,
+                    )
+                surface.blit(sheen, sheen.get_rect(center=(center_x, center_y)))
 
         if self.water_tiles_world is not self.world:
             self.water_tiles = [
@@ -2740,6 +3325,27 @@ class GridGame:
                         before_player=True,
                     )
                 self.player.draw(surface, ground_position)
+                if (
+                    (self.refill_target is not None and self.refill_remaining > 0)
+                    or self.water_target is not None
+                ):
+                    can_image = self.refill_animation_image
+                    if isinstance(can_image, pygame.Surface):
+                        bob = math.sin(self.refill_elapsed * 12.0) * 3.0
+                        angle = math.sin(self.refill_elapsed * 9.0) * 13.0
+                        animated_can = pygame.transform.rotate(
+                            pygame.transform.smoothscale(can_image, (38, 38)),
+                            angle,
+                        )
+                        can_rect = animated_can.get_rect(
+                            center=(ground_position[0] + 22, ground_position[1] - 26 + bob)
+                        )
+                        surface.blit(animated_can, can_rect)
+                        if int(self.refill_elapsed * 8) % 2 == 0:
+                            pygame.draw.circle(
+                                surface, (130, 210, 238),
+                                (can_rect.centerx + 10, can_rect.centery + 7), 2,
+                            )
                 if self.scene == "interior":
                     self.interior.draw_furnishings(
                         surface,
@@ -2764,16 +3370,15 @@ class GridGame:
             )
         self.draw_particles(surface)
         surface.set_clip(None)
-        self.screen.blit(
-            surface,
-            (0, 0),
-            pygame.Rect(
-                self.camera_x,
-                self.camera_y,
-                WINDOW_WIDTH,
-                WINDOW_HEIGHT,
-            ),
-        )
+        visible_world = surface.subsurface(viewport)
+        if abs(self.zoom - 1.0) < 0.001:
+            self.screen.blit(visible_world, (0, 0))
+        else:
+            pygame.transform.scale(
+                visible_world,
+                (WINDOW_WIDTH, WINDOW_HEIGHT),
+                self.screen,
+            )
         # Seasonal colour wash over the visible world, so the current season
         # reads at a glance.  Drawn before the night veil and the HUD so it
         # tints the world but not the interface.
@@ -2805,6 +3410,7 @@ class GridGame:
             self.fade_surface.set_alpha(round(self.scene_fade_alpha))
             self.screen.blit(self.fade_surface, (0, 0))
         self.hud.draw(self.screen, self.player, self.world, self.scene)
+        self.draw_sleep_ui()
         ui_open = self.hud.panel_key is not None or self.hud.chest_panel.is_open
         interacting = (
             self.crafting_pending

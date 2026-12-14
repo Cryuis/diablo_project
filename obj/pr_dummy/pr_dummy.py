@@ -14,6 +14,7 @@ PRACTICE_DUMMY_RESPAWN_DELAY = 1.5
 PRACTICE_DUMMY_IMAGE_PATH = (
     Path(__file__).resolve().parents[2] / PRACTICE_DUMMY_ASSET
 )
+DIABLO_FONT_PATH = Path(__file__).resolve().parents[2] / "font/diablo.ttf"
 
 
 class PracticeDummy:
@@ -25,7 +26,7 @@ class PracticeDummy:
         self.damage_amount = 0
         self.damage_text_remaining = 0.0
         self.respawn_remaining = 0.0
-        self.damage_font = pygame.font.Font(None, 16)
+        self.damage_font = pygame.font.Font(str(DIABLO_FONT_PATH), 13)
 
     def update(self, delta_seconds):
         self.animation.update(delta_seconds)

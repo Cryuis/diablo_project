@@ -95,6 +95,10 @@ class HouseInterior:
             (piece for piece in self.furnishings if piece.get("station") == "alchemy"),
             None,
         )
+        self.bed_piece = next(
+            (piece for piece in self.furnishings if piece["name"] == "bed"),
+            None,
+        )
 
     @staticmethod
     def to_world_tile(local_tile):
@@ -288,6 +292,17 @@ class HouseInterior:
         if self.station_piece is None:
             return None
         return self._piece_rect(self.station_piece)
+
+    def bed_rect(self):
+        """Clickable bounds of the bed sprite."""
+        if self.bed_piece is None:
+            return None
+        return self._piece_rect(self.bed_piece)
+
+    def bed_tile(self):
+        if self.bed_piece is None or not self.bed_piece["tiles"]:
+            return None
+        return self.bed_piece["tiles"][0]
 
     def station_tile(self):
         if self.station_piece is None or not self.station_piece["tiles"]:

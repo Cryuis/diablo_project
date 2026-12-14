@@ -2,6 +2,204 @@
 
 All notable changes to this project will be documented here.
 
+## [0.1.56] - December 14, 2026
+
+### Changed
+
+- **Slower day and night cycle**
+  - Extended a full in-game day from 2 minutes to 10 minutes. Bedtime still
+    advances directly to the next morning (`main.py`).
+
+## [0.1.55] - December 14, 2026
+
+### Fixed
+
+- **Farming and movement checks**
+  - Made farming and input helpers safe when used with partially initialized
+    game objects, kept tilled plots walkable while preserving object collision,
+    and aligned the world-size check with the current map dimensions
+    (`main.py`, `tests/test_settlement_objects.py`).
+- **Sleep crop care**
+  - Sleeping now applies watered or dry growth and removes crops after three
+    unwatered nights, leaving the tilled ground (`main.py`).
+
+## [0.1.54] - December 14, 2026
+
+### Changed
+
+- **Crop care across sleep**
+  - Sleeping advances spinach by a day: watered crops grow faster, dry crops
+    grow more slowly, and three consecutive unwatered nights wither a crop,
+    leaving tilled soil (`main.py`).
+
+## [0.1.53] - December 14, 2026
+
+### Changed
+
+- **Larger date HUD text**
+  - Increased the date and clock text size while keeping the smaller sizing
+    used elsewhere in the interface (`obj/hud/hud.py`).
+
+## [0.1.52] - December 14, 2026
+
+### Changed
+
+- **Fit Diablo text to the interface**
+  - Reduced text sizes across the HUD, sleep screens, and combat damage
+    indicators so labels fit their panels and buttons (`main.py`,
+    `obj/hud/hud.py`, `obj/pr_dummy/pr_dummy.py`).
+
+## [0.1.51] - December 14, 2026
+
+### Changed
+
+- **Diablo font on combat text**
+  - Applied the custom font to practice-dummy damage numbers too
+    (`obj/pr_dummy/pr_dummy.py`).
+
+## [0.1.50] - December 14, 2026
+
+### Changed
+
+- **Use the added Diablo font**
+  - Applied `font/diablo.ttf` to HUD text, panels, crafting, and the sleep
+    prompt and morning report (`obj/hud/hud.py`, `main.py`).
+
+## [0.1.49] - December 14, 2026
+
+### Changed
+
+- **Compact sleep interface**
+  - Reduced the sleep prompt and morning report panel, type, and buttons
+    (`main.py`).
+
+## [0.1.48] - December 14, 2026
+
+### Changed
+
+- **Diablo-inspired sleep interface**
+  - Restyled the sleep confirmation and morning report with Georgia serif type,
+    dark beveled panels, and restrained brass framing to fit the existing HUD
+    (`main.py`).
+
+## [0.1.47] - December 14, 2026
+
+### Added
+
+- **Sleep at the bed**
+  - Clicking the cottage bed prompts for confirmation. Confirming fades to
+    black, advances the calendar to the next morning, and shows a morning
+    report with daily enemy defeats and items sold (`main.py`,
+    `obj/house/interior.py`).
+
+## [0.1.46] - December 14, 2026
+
+### Changed
+
+- **Floating harvest marker**
+  - Centered the ripe spinach exclamation over its tile and added a gentle
+    vertical bob (`main.py`).
+
+## [0.1.45] - December 14, 2026
+
+### Added
+
+- **Spinach harvest readiness**
+  - Mature crops now use the `fully grown spinach.png` art, show a gold
+    exclamation marker, and switch to the interaction cursor. Clicking a ripe
+    crop harvests spinach into the inventory (`main.py`,
+    `assets/tiles/settlement/fully_grown_spinach_tile.png`).
+
+## [0.1.44] - December 14, 2026
+
+### Changed
+
+- **Five watering can charges**
+  - River refills now give the watering can five charges. Each watered tile
+    uses one charge, and the belt indicator shows the remaining charges
+    (`main.py`, `obj/hud/hud.py`).
+
+## [0.1.43] - December 14, 2026
+
+### Changed
+
+- **Water-dependent spinach growth**
+  - Crops now advance through growth stages only while their soil is moist.
+    Soil dries over time, the wet seed art fades back to dry, and growth pauses
+    until watered again. Added a tile-sized version of `spinach_growing.png`
+    for the intermediate growth stage (`main.py`,
+    `assets/tiles/settlement/spinach_growing_tile.png`).
+
+## [0.1.42] - December 14, 2026
+
+### Changed
+
+- **Zoom out limit**
+  - Raised the minimum camera zoom to 0.8× so scrolling out keeps the world
+    closer and easier to read (`main.py`).
+
+## [0.1.41] - December 14, 2026
+
+### Added
+
+- **Mouse wheel camera zoom**
+  - Scroll up to zoom in and down to zoom out. The player stays centered and
+    the HUD remains at its normal screen size (`main.py`).
+
+## [0.1.40] - December 14, 2026
+
+### Changed
+
+- **Water planted seed tiles**
+  - A full watering can can now water a planted seed tile as well as bare
+    tilled soil. Watered seeds show the wetted seed texture, and watering
+    empties the can (`main.py`).
+
+## [0.1.39] - December 14, 2026
+
+### Changed
+
+- **Seeded soil textures**
+  - Planted patches now use the new `tilled_seed.png` and `wetted_seed.png`
+    art for their early growth stages. Added tile-sized transparent derivatives
+    so both textures align with the isometric grid (`main.py`,
+    `assets/tiles/settlement/`).
+
+## [0.1.38] - December 13, 2026
+
+### Changed
+
+- **Clearer wet soil and watering cursor**
+  - Added a subtle cool sheen and moisture highlights to watered furrows. The
+    interaction cursor now appears over river tiles when the can needs filling
+    and dry tilled soil when the can is full (`main.py`).
+
+## [0.1.37] - December 13, 2026
+
+### Added
+
+- **Water tilled soil**
+  - A full watering can can now water dry, empty tilled tiles. The soil changes
+    to the wet tilled texture and the can becomes empty (`main.py`).
+
+## [0.1.36] - December 13, 2026
+
+### Changed
+
+- **Watering can fill indicator**
+  - Added a blue belt-slot bar that lights up when the watering can is full
+    (`obj/hud/hud.py`).
+
+## [0.1.35] - December 13, 2026
+
+### Added
+
+- **Watering can and river refill**
+  - Added an empty watering can to the belt. With it selected, clicking a river
+    tile walks the player to the bank and plays a brief bobbing refill animation.
+    The can then switches to the filled `watered can.png` icon
+    (`obj/hud/hud.py`, `main.py`).
+
 ## [0.1.34] - December 13, 2026
 
 ### Changed

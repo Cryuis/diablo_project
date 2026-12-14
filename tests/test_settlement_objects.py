@@ -17,6 +17,8 @@ from obj.house.interior import HouseInterior
 from obj.player_tent.player_tent import PlayerTent
 from obj.tent.tent import TENT_VARIANTS, Tent
 from world_editor.world_data import (
+    GRID_HEIGHT,
+    GRID_WIDTH,
     load_world,
     new_world,
     save_world,
@@ -275,8 +277,8 @@ class SettlementObjectTests(unittest.TestCase):
 
     def test_project_world_json_loads_and_validates(self):
         world = load_world()
-        self.assertEqual(40, world["width"])
-        self.assertEqual(24, world["height"])
+        self.assertEqual(GRID_WIDTH, world["width"])
+        self.assertEqual(GRID_HEIGHT, world["height"])
 
 
 if __name__ == "__main__":

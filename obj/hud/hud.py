@@ -12,6 +12,7 @@ from obj.hud.chest_panel import ChestPanel, loot_icon
 HUD_SHEET_PATH = (
     Path(__file__).resolve().parents[2] / "assets/HUD/hud.png"
 )
+DIABLO_FONT_PATH = Path(__file__).resolve().parents[2] / "font/diablo.ttf"
 HUD_ROW_WIDTH = 642
 HUD_ROW_HEIGHT = 130
 HUD_ROW_INDEX = 0
@@ -36,8 +37,11 @@ ITEM_SLOT_ORIGIN = (207, 8)
 ITEM_SLOT_SIZE = (27, 28)
 ITEM_SLOT_PITCH = 29
 ITEM_SLOT_COUNT = 8
+WATERING_CAN_CAPACITY = 5
 HOE_ICON_PATH = Path(__file__).resolve().parents[2] / "assets/HUD/hoe.png"
 AXE_ICON_PATH = Path(__file__).resolve().parents[2] / "assets/HUD/axe.png"
+WATERED_CAN_ICON_PATH = Path(__file__).resolve().parents[2] / "assets/HUD/watered can.png"
+EMPTY_CAN_ICON_PATH = Path(__file__).resolve().parents[2] / "assets/HUD/watering can.png"
 DATE_IMAGE_PATH = Path(__file__).resolve().parents[2] / "assets/HUD/date.png"
 DATE_PANEL_PATH = DATE_IMAGE_PATH
 DATE_HUD_PATH = DATE_IMAGE_PATH
@@ -222,17 +226,16 @@ class Hud:
         self.orb_radius = round(ORB_RADIUS * self.scale)
         self.buttons = []
 
-        font_size = max(13, round(12 * self.scale))
-        self.log_font = pygame.font.SysFont("georgia", font_size)
-        self.font = pygame.font.SysFont("georgia", max(16, round(15 * self.scale)))
-        self.title_font = pygame.font.SysFont(
-            "georgia",
-            max(20, round(21 * self.scale)),
-            bold=True,
+        font_size = max(9, round(10 * self.scale))
+        self.log_font = pygame.font.Font(str(DIABLO_FONT_PATH), font_size)
+        self.font = pygame.font.Font(
+            str(DIABLO_FONT_PATH), max(10, round(11 * self.scale))
         )
-        self.time_font = pygame.font.SysFont(
-            "georgia",
-            max(9, round(10 * self.date_scale)),
+        self.title_font = pygame.font.Font(
+            str(DIABLO_FONT_PATH), max(14, round(15 * self.scale))
+        )
+        self.time_font = pygame.font.Font(
+            str(DIABLO_FONT_PATH), max(10, round(14 * self.date_scale))
         )
 
         self.messages = []
@@ -266,6 +269,13 @@ class Hud:
             "name": "Axe",
             "description": "A hand axe. Good for chopping trees.",
             "icon": _axe_icon if _axe_icon is not None else AXE_ICON_PATH,
+        }
+        self.item_slots[2] = {
+            "name": "Watering Can",
+            "description": "An empty watering can. Refill it at the river.",
+            "icon": EMPTY_CAN_ICON_PATH,
+            "filled": False,
+            "water_charges": 0,
         }
         self.quit_requested = False
         self._panel_buttons = []
@@ -396,6 +406,10 @@ class Hud:
             "description": item.get("description", ""),
             "icon": item.get("icon"),
             "count": item.get("count", 1),
+            "filled": item.get("filled", False),
+            "water_charges": item.get(
+                "water_charges", WATERING_CAN_CAPACITY if item.get("filled") else 0
+            ),
         }
         if isinstance(belt_item["icon"], (str, Path)):
             belt_item["icon"] = loot_icon(belt_item["icon"])
@@ -923,6 +937,26 @@ class Hud:
                 continue
             icon = self._slot_icon(item["icon"], rect)
             screen.blit(icon, icon.get_rect(center=rect.center))
+            if item.get("name") == "Watering Can":
+                segments = WATERING_CAN_CAPACITY
+                gap = max(1, round(self.scale))
+                bar_height = max(3, round(4 * self.scale))
+                bar_width = max(1, (rect.width - 4 - gap * (segments - 1)) // segments)
+                charges = max(0, min(segments, int(item.get("water_charges", 0))))
+                for segment in range(segments):
+                    segment_rect = pygame.Rect(
+                        rect.left + 2 + segment * (bar_width + gap),
+                        rect.bottom - bar_height - 2,
+                        bar_width,
+                        bar_height,
+                    )
+                    pygame.draw.rect(screen, (20, 28, 39), segment_rect)
+                    if segment < charges:
+                        pygame.draw.rect(
+                            screen,
+                            (66, 177, 244),
+                            segment_rect.inflate(-1, -1),
+                        )
 
     def _slot_icon(self, icon, rect):
         if isinstance(icon, (str, Path)):
