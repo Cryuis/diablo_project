@@ -2,6 +2,84 @@
 
 All notable changes to this project will be documented here.
 
+## [0.1.64] - December 15, 2026
+
+### Fixed
+
+- **Outdoor crops showing inside the house**
+  - Restrict tilled soil, crop, and sapling overlays to the outdoor scene so
+    matching tile coordinates in the interior cannot display farm plants
+    (`main.py`).
+
+## [0.1.63] - December 15, 2026
+
+### Changed
+
+- **Dimensional mature crops**
+  - Extracted the full spinach plant from `fully grown spinach (2).png` and
+    isolated the cabbage plant from its full field tile. Both now use taller,
+    transparent sprites anchored above the tilled soil, with crops drawn in
+    tile depth order to reduce visual overlap
+    (`main.py`, `assets/tiles/settlement/spinach_mature_crop.png`,
+    `assets/tiles/settlement/cabbage_mature_crop.png`).
+
+## [0.1.62] - December 15, 2026
+
+### Changed
+
+- **Fuller cabbage crop sprite**
+  - Enlarged the cabbage within its transparent 160×80 sprite and added a
+    small contrast and sharpness adjustment so its leafy shape reads more
+    clearly in the world and inventory (`assets/tiles/settlement/cabbage.png`).
+
+## [0.1.61] - December 15, 2026
+
+### Fixed
+
+- **Mature cabbage asset selection**
+  - Use the 160×80 transparent `cabbage.png` crop sprite for mature crops,
+    harvested cabbage icons, and growth stage data. The larger
+    `cabbage_tile.png` artwork is no longer drawn as an oversized crop
+    (`main.py`).
+
+## [0.1.60] - December 14, 2026
+
+### Fixed
+
+- **Clear mature cabbage sprite**
+  - Replaced the tiny repeated cabbages from the full field texture with one
+    isolated, transparent cabbage head sized to the isometric tile. Mature
+    cabbage now renders over tilled soil, with the ripe marker above it
+    (`main.py`, `assets/tiles/settlement/cabbage_tile.png`).
+
+## [0.1.59] - December 14, 2026
+
+### Fixed
+
+- **Cabbage tile dimensions**
+  - Prepared the mature cabbage art at the 160×80 isometric tile size,
+    preserving transparency so it aligns with the farm grid
+    (`assets/tiles/settlement/cabbage_tile.png`).
+
+## [0.1.58] - December 14, 2026
+
+### Added
+
+- **Cabbage farming**
+  - Added five cabbage seeds to the belt. Cabbage uses the shared planting,
+    watering, overnight growth, drying, and withering system, then displays
+    the cabbage field tile when mature and can be harvested into inventory
+    (`main.py`, `obj/hud/hud.py`, `assets/tiles/settlement/cabbage_tile.png`).
+
+## [0.1.57] - December 14, 2026
+
+### Added
+
+- **Directional player silhouette shadow**
+  - Added a flattened shadow from the current player sprite. Its angle,
+    length, and opacity change with the time of day and nighttime lighting
+    (`main.py`).
+
 ## [0.1.56] - December 14, 2026
 
 ### Changed

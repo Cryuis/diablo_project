@@ -107,7 +107,9 @@ WETTED_SEED_TILE = "assets/tiles/settlement/wetted_seed_tile.png"
 SPINACH_GROWING_TILE = "assets/tiles/settlement/spinach_growing_tile.png"
 SPINACH_GROWING1_TILE = "assets/tiles/settlement/spinach_growing1.png"
 SPINACH_GROWING2_TILE = "assets/tiles/settlement/spinach_growing2.png"
-SPINACH_FULLYGROWN_TILE = "assets/tiles/settlement/fully_grown_spinach_tile.png"
+SPINACH_FULLYGROWN_TILE = "assets/tiles/settlement/spinach_mature_crop.png"
+CABBAGE_TILE = "assets/tiles/settlement/cabbage_mature_crop.png"
+CABBAGE_ICON = "assets/tiles/settlement/cabbage.png"
 # Each stage needs this much watered time; soil dries between waterings.
 SPINACH_STAGE_DURATION = 20.0
 SOIL_MOISTURE_DURATION = 30.0
@@ -120,7 +122,12 @@ SPINACH_GROWTH_STAGES = (
     SPINACH_GROWING2_TILE,
     SPINACH_FULLYGROWN_TILE,
 )
-SEED_ITEM_NAME = "Spinach Seeds"
+CABBAGE_GROWTH_STAGES = SPINACH_GROWTH_STAGES[:-1] + (CABBAGE_TILE,)
+CROP_GROWTH_STAGES = {
+    "spinach": SPINACH_GROWTH_STAGES,
+    "cabbage": CABBAGE_GROWTH_STAGES,
+}
+SEED_ITEM_NAMES = ("Spinach Seeds", "Cabbage Seeds")
 # Planting reuses the hoe swing, so it keeps the tilling rhythm.
 PLANT_ACTION_INTERVAL = 1.0
 # A cottage the player walks behind fades to this opacity so the warrior
@@ -368,6 +375,7 @@ class GridGame:
             TILE_WIDTH,
             TILE_HEIGHT,
         )
+        self.player_shadow_cache = {}
         self.hud = Hud(self.screen)
         self.hud.add_message("Welcome to Tristram.")
         self.dummy_was_down = False
@@ -428,10 +436,9 @@ class GridGame:
         self.crafting_pending = False
         # Tilled tiles are runtime state only; world.json is never rewritten.
         self.tilled_tiles = set()
-        # Tilled tiles that have spinach seeds sown in them, mapped to their
-        # current growth stage (0..5). Membership doubles as "is planted".
+        # Tilled plots with crops planted in them; values identify crop kinds.
         self.planted_tiles = {}
-        # Seconds elapsed since each tile was planted, driving growth stages.
+        # Seconds of effective growth accumulated on each planted plot.
         self.plant_age = {}
         self.plant_dry_days = {}
         self.plant_watered_today = set()
@@ -483,8 +490,9 @@ class GridGame:
 
     def process_sleep_crops(self):
         dead_crops = []
-        growth_cap = SPINACH_STAGE_DURATION * (len(SPINACH_GROWTH_STAGES) - 1)
         for tile in list(self.planted_tiles):
+            crop_kind = self.crop_kind(tile)
+            crop_stages = CROP_GROWTH_STAGES[crop_kind]
             if tile in self.plant_watered_today:
                 self.plant_dry_days[tile] = 0
                 overnight_growth = SPINACH_STAGE_DURATION * 1.5
@@ -492,18 +500,22 @@ class GridGame:
                 self.plant_dry_days[tile] = self.plant_dry_days.get(tile, 0) + 1
                 overnight_growth = SPINACH_STAGE_DURATION * 0.5
             self.plant_age[tile] = min(
-                growth_cap,
+                SPINACH_STAGE_DURATION * (len(crop_stages) - 1),
                 self.plant_age.get(tile, 0.0) + overnight_growth,
             )
             if self.plant_dry_days[tile] >= 3:
                 dead_crops.append(tile)
         for tile in dead_crops:
+            crop_kind = self.crop_kind(tile)
             self.planted_tiles.pop(tile, None)
             self.plant_age.pop(tile, None)
             self.plant_dry_days.pop(tile, None)
             self.tile_moisture.pop(tile, None)
             self.watered_tiles.discard(tile)
-            self.add_hud_message("A spinach crop withered from lack of water.")
+            crop_name = str(crop_kind).title()
+            self.add_hud_message(
+                f"A {crop_name.lower()} crop withered from lack of water."
+            )
         self.plant_watered_today.clear()
 
     def _sync_time_state(self):
@@ -918,7 +930,7 @@ class GridGame:
         if hud is None:
             return False
         item = hud.selected_item()
-        return item is not None and item.get("name") == SEED_ITEM_NAME
+        return item is not None and item.get("name") in SEED_ITEM_NAMES
 
     def sapling_ready(self):
         hud = getattr(self, "hud", None)
@@ -950,15 +962,24 @@ class GridGame:
             return False
         return (grid_x, grid_y) not in self.planted_tiles
 
-    def is_spinach_ready(self, target):
+    def crop_kind(self, target):
+        planted = getattr(self, "planted_tiles", {}).get(target, "spinach")
+        return planted if planted in CROP_GROWTH_STAGES else "spinach"
+
+    def is_crop_ready(self, target):
         planted_tiles = getattr(self, "planted_tiles", {})
         if target not in planted_tiles:
             return False
         age = getattr(self, "plant_age", {}).get(target, 0.0)
-        return age >= SPINACH_STAGE_DURATION * (len(SPINACH_GROWTH_STAGES) - 1)
+        stages = CROP_GROWTH_STAGES[self.crop_kind(target)]
+        return age >= SPINACH_STAGE_DURATION * (len(stages) - 1)
+
+    def is_spinach_ready(self, target):
+        """Backward-compatible alias for generic crop maturity checks."""
+        return self.is_crop_ready(target)
 
     def start_harvest(self, target):
-        if not self.is_spinach_ready(target):
+        if not self.is_crop_ready(target):
             return False
         self.cancel_attack()
         self.cancel_till()
@@ -967,7 +988,7 @@ class GridGame:
         self.mouse_move_held = False
         self.mouse_destination = None
         if not self.move_player_into_attack_range(target):
-            self.add_hud_message("You cannot reach the spinach.")
+            self.add_hud_message("You cannot reach the crop.")
             return True
         self.harvest_target = target
         return True
@@ -976,7 +997,7 @@ class GridGame:
         target = self.harvest_target
         if target is None:
             return
-        if not self.is_spinach_ready(target):
+        if not self.is_crop_ready(target):
             self.harvest_target = None
             return
         if not self.is_in_attack_range(target):
@@ -988,10 +1009,17 @@ class GridGame:
             target[0] - self.player.x,
             target[1] - self.player.y,
         )
+        crop_kind = self.crop_kind(target)
+        crop_name = crop_kind.title()
+        crop_icon = (
+            "assets/HUD/spinach.png"
+            if crop_kind == "spinach"
+            else CABBAGE_ICON
+        )
         self.hud.add_to_inventory({
-            "name": "Spinach",
-            "description": "Fresh spinach harvested from your garden.",
-            "icon": "assets/HUD/spinach.png",
+            "name": crop_name,
+            "description": f"Fresh {crop_kind} harvested from your garden.",
+            "icon": crop_icon,
             "count": 1,
         })
         self.planted_tiles.pop(target, None)
@@ -1000,7 +1028,7 @@ class GridGame:
         self.plant_watered_today.discard(target)
         self.tile_moisture.pop(target, None)
         self.watered_tiles.discard(target)
-        self.add_hud_message("You harvest fresh spinach.")
+        self.add_hud_message(f"You harvest fresh {crop_kind}.")
         self.harvest_target = None
 
     def is_sapling_plantable(self, grid_x, grid_y):
@@ -1191,7 +1219,7 @@ class GridGame:
             )
         if self.hover_tile in self.outdoor_house_doors():
             return True
-        if self.is_spinach_ready(self.hover_tile):
+        if self.is_crop_ready(self.hover_tile):
             return True
         if self.watering_can_ready():
             item = self.hud.selected_item()
@@ -1934,11 +1962,13 @@ class GridGame:
             grid_y - self.player.y,
         )
         self.plant_cooldown = PLANT_ACTION_INTERVAL
-        self.planted_tiles[(grid_x, grid_y)] = 0
+        seed_name = self.hud.selected_item().get("name")
+        crop_kind = "cabbage" if seed_name == "Cabbage Seeds" else "spinach"
+        self.planted_tiles[(grid_x, grid_y)] = crop_kind
         self.plant_age[(grid_x, grid_y)] = 0.0
         self.plant_dry_days[(grid_x, grid_y)] = 0
         self.plant_watered_today.discard((grid_x, grid_y))
-        self.add_hud_message("You sow spinach seeds.")
+        self.add_hud_message(f"You sow {crop_kind} seeds.")
         self.hud.consume_selected_item()
         self.plant_target = None
 
@@ -2362,6 +2392,54 @@ class GridGame:
     draw_leaf_particles = draw_particles
     draw_particles_list = draw_particles
     render_particles = draw_particles
+
+    def draw_player_shadow(self, surface, ground_position, walking):
+        """Draw a flattened player silhouette, angled with the sun."""
+        hour = float(getattr(self, "time_of_day", 12.0))
+        darkness = max(0.0, min(1.0, float(self.get_night_darkness())))
+        daylight = 1.0 - darkness
+        if daylight <= 0.02:
+            return
+
+        sprite, _anchor = self.player.animation.current_sprite(walking)
+        cache = getattr(self, "player_shadow_cache", None)
+        if cache is None:
+            cache = {}
+            self.player_shadow_cache = cache
+        shadow = cache.get(id(sprite))
+        if shadow is None:
+            silhouette = pygame.mask.from_surface(sprite, threshold=24).to_surface(
+                setcolor=(12, 10, 8, 255),
+                unsetcolor=(0, 0, 0, 0),
+            )
+            shadow = pygame.transform.scale(
+                silhouette,
+                (
+                    max(12, round(sprite.get_width() * 0.78)),
+                    max(5, round(sprite.get_height() * 0.22)),
+                ),
+            )
+            cache[id(sprite)] = shadow
+
+        sun_elevation = max(
+            0.0,
+            math.sin(math.pi * (hour - 6.0) / 12.0)
+            if 6.0 <= hour <= 18.0
+            else 0.0,
+        )
+        sun_angle = math.pi * ((hour - 6.0) / 12.0)
+        rotated = pygame.transform.rotate(shadow, math.degrees(sun_angle))
+        shadow_length = 8.0 + 25.0 * (1.0 - sun_elevation)
+        shadow_center = (
+            round(ground_position[0] + math.cos(sun_angle) * shadow_length),
+            round(
+                ground_position[1]
+                + 2
+                + math.sin(sun_angle) * shadow_length * 0.45
+            ),
+        )
+        rotated.set_alpha(round(88 * daylight * (0.42 + 0.58 * sun_elevation)))
+        surface.blit(rotated, rotated.get_rect(center=shadow_center))
 
     def _add_logs_to_inventory(self):
         hud = getattr(self, "hud", None)
@@ -2906,8 +2984,7 @@ class GridGame:
         self.update_chop(delta_seconds)
         self.update_seed(delta_seconds)
         self.update_harvest()
-        # Soil dries gradually. Spinach only accumulates growth while its
-        # tile remains moist, so it stalls until the player waters it again.
+        # Soil dries gradually. Crops only accumulate growth while moist.
         for _tile, remaining in list(self.tile_moisture.items()):
             remaining = max(0.0, remaining - delta_seconds)
             if remaining <= 0.0:
@@ -2916,8 +2993,9 @@ class GridGame:
                 continue
             self.tile_moisture[_tile] = remaining
             if _tile in self.plant_age:
+                crop_stages = CROP_GROWTH_STAGES[self.crop_kind(_tile)]
                 self.plant_age[_tile] = min(
-                    SPINACH_STAGE_DURATION * (len(SPINACH_GROWTH_STAGES) - 1),
+                    SPINACH_STAGE_DURATION * (len(crop_stages) - 1),
                     self.plant_age[_tile] + delta_seconds,
                 )
         self.update_scene_transitions()
@@ -2988,11 +3066,19 @@ class GridGame:
         self.last_world_viewport = viewport.copy()
         surface.set_clip(viewport)
 
+        # Farming and sapling state belongs to the outdoor world. The same
+        # tile coordinates exist inside the house, so never paint outdoor
+        # state over the interior floor.
         dynamic_tiles = (
-            set(self.tilled_tiles)
-            | set(self.watered_tiles)
-            | set(self.planted_tiles)
-            | set(self.sapling_tiles)
+            sorted(
+                set(self.tilled_tiles)
+                | set(self.watered_tiles)
+                | set(self.planted_tiles)
+                | set(self.sapling_tiles),
+                key=lambda tile: (tile[0] + tile[1], tile[0]),
+            )
+            if self.scene == "outdoor"
+            else ()
         )
         for grid_x, grid_y in dynamic_tiles:
             if not self.is_inside_grid(grid_x, grid_y):
@@ -3025,11 +3111,23 @@ class GridGame:
                 )
             elif (grid_x, grid_y) in self.planted_tiles:
                 age = self.plant_age.get((grid_x, grid_y), 0.0)
+                crop_kind = self.crop_kind((grid_x, grid_y))
+                crop_stages = CROP_GROWTH_STAGES[
+                    crop_kind
+                ]
                 stage = min(
-                    len(SPINACH_GROWTH_STAGES) - 1,
+                    len(crop_stages) - 1,
                     int(age / SPINACH_STAGE_DURATION),
                 )
-                ground_reference = SPINACH_GROWTH_STAGES[stage]
+                mature_stage = len(crop_stages) - 1
+                if stage == mature_stage:
+                    ground_reference = (
+                        TILLED_WET_TILE
+                        if (grid_x, grid_y) in self.watered_tiles
+                        else TILLED_SOIL_TILE
+                    )
+                else:
+                    ground_reference = crop_stages[stage]
             elif tilled:
                 ground_reference = (
                     TILLED_WET_TILE
@@ -3040,11 +3138,26 @@ class GridGame:
                 continue
             ground = self.get_tile_image(ground_reference)
             surface.blit(ground, ground.get_rect(center=(center_x, center_y)))
-            if self.is_spinach_ready((grid_x, grid_y)):
+            crop_tile = (grid_x, grid_y)
+            mature_crop_rect = None
+            if crop_tile in self.planted_tiles and self.is_crop_ready(crop_tile):
+                crop_sprite = self.get_tile_image(
+                    CROP_GROWTH_STAGES[self.crop_kind(crop_tile)][-1]
+                )
+                mature_crop_rect = crop_sprite.get_rect(
+                    midbottom=(center_x, center_y + HALF_TILE_HEIGHT // 2)
+                )
+                surface.blit(crop_sprite, mature_crop_rect)
+            if self.is_crop_ready(crop_tile):
                 float_offset = math.sin(self.water_animation_time * 3.0) * 4.0
+                marker_y = (
+                    mature_crop_rect.top + 2
+                    if mature_crop_rect is not None
+                    else center_y - HALF_TILE_HEIGHT - 14
+                )
                 marker_center = (
                     center_x,
-                    round(center_y - HALF_TILE_HEIGHT - 14 + float_offset),
+                    round(marker_y + float_offset),
                 )
                 pygame.draw.circle(surface, (245, 194, 63), marker_center, 8)
                 pygame.draw.circle(surface, (91, 63, 20), marker_center, 8, 1)
@@ -3061,7 +3174,6 @@ class GridGame:
                     (marker_center[0], marker_center[1] + 4),
                     1,
                 )
-            crop_tile = (grid_x, grid_y)
             if (
                 crop_tile in self.planted_tiles
                 and crop_tile in self.tile_moisture
@@ -3318,6 +3430,11 @@ class GridGame:
                     alpha=255 - self.player_tent_alpha,
                 )
             elif drawable_type == "player":
+                self.draw_player_shadow(
+                    surface,
+                    ground_position,
+                    walking=self.player.move_target is not None,
+                )
                 if self.scene == "interior":
                     self.interior.draw_furnishings(
                         surface,

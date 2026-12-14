@@ -42,6 +42,7 @@ HOE_ICON_PATH = Path(__file__).resolve().parents[2] / "assets/HUD/hoe.png"
 AXE_ICON_PATH = Path(__file__).resolve().parents[2] / "assets/HUD/axe.png"
 WATERED_CAN_ICON_PATH = Path(__file__).resolve().parents[2] / "assets/HUD/watered can.png"
 EMPTY_CAN_ICON_PATH = Path(__file__).resolve().parents[2] / "assets/HUD/watering can.png"
+CABBAGE_SEED_ICON_PATH = Path(__file__).resolve().parents[2] / "assets/HUD/cabbage.jpeg"
 DATE_IMAGE_PATH = Path(__file__).resolve().parents[2] / "assets/HUD/date.png"
 DATE_PANEL_PATH = DATE_IMAGE_PATH
 DATE_HUD_PATH = DATE_IMAGE_PATH
@@ -276,6 +277,12 @@ class Hud:
             "icon": EMPTY_CAN_ICON_PATH,
             "filled": False,
             "water_charges": 0,
+        }
+        self.item_slots[3] = {
+            "name": "Cabbage Seeds",
+            "description": "Five cabbage seeds. Plant them in tilled soil.",
+            "icon": CABBAGE_SEED_ICON_PATH,
+            "count": 5,
         }
         self.quit_requested = False
         self._panel_buttons = []
