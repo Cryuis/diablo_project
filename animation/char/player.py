@@ -23,6 +23,9 @@ IDLE_FRAME_COUNT = IDLE_SPEC[5]
 IDLE_FRAME_RATE = 10
 WALK_FRAME_COUNT = WALK_SPEC[5]
 WALK_CYCLE_DISTANCE = 52.0
+WALK_FRAME_RATE = 8
+WALK_DIRECTION_COUNT = DIRECTION_COUNT
+WALK_DIRECTIONS = DIRECTION_NAMES
 ATTACK_DIRECTION_COUNT = DIRECTION_COUNT
 ATTACK_FRAME_COUNT = ATTACK_SPEC[5]
 ATTACK_FRAME_RATE = 28
@@ -35,6 +38,16 @@ TILL_DURATION = TILL_FRAME_COUNT / TILL_FRAME_RATE
 
 
 class PlayerAnimation:
+    def __setattr__(self, name, value):
+        super().__setattr__(name, value)
+        if name == "animation_frame":
+            super().__setattr__("walk_frame", value)
+        elif name == "walk_frame":
+            super().__setattr__("animation_frame", value)
+        elif name == "direction_row":
+            super().__setattr__("walk_direction_row", value)
+        elif name == "walk_direction_row":
+            super().__setattr__("direction_row", value)
     def __init__(self, tile_width, tile_height):
         self.half_tile_width = tile_width // 2
         self.half_tile_height = tile_height // 2
@@ -51,6 +64,7 @@ class PlayerAnimation:
 
         self.direction_row = 0
         self.facing = DIRECTION_NAMES[self.direction_row]
+        self.walking = False
         self.idle_elapsed = 0.0
         self.idle_frame = 0
         self.animation_distance = 0.0
@@ -106,12 +120,14 @@ class PlayerAnimation:
     def start_walking(self, dx, dy):
         self.direction_row = self.direction_row_for_delta(dx, dy)
         self.facing = DIRECTION_NAMES[self.direction_row]
+        self.walking = True
         frame_distance = WALK_CYCLE_DISTANCE / WALK_FRAME_COUNT
         self.animation_frame = (
             int(self.animation_distance / frame_distance) % WALK_FRAME_COUNT
         )
 
     def advance(self, distance):
+        self.walking = True
         self.animation_distance = (
             self.animation_distance + distance
         ) % WALK_CYCLE_DISTANCE
@@ -121,6 +137,7 @@ class PlayerAnimation:
         )
 
     def stop(self):
+        self.walking = False
         self.animation_frame = 0
         self.animation_distance = 0.0
         self.idle_elapsed = 0.0
@@ -221,3 +238,6 @@ class PlayerAnimation:
         center_y = round(ground_position[1])
         sprite, (anchor_x, anchor_y) = self.current_sprite(walking)
         screen.blit(sprite, (center_x - anchor_x, center_y - anchor_y))
+
+
+PlayerAnimation.start_walk = PlayerAnimation.start_walking

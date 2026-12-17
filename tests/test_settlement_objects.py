@@ -15,7 +15,8 @@ from obj.house.house import (
 )
 from obj.house.interior import HouseInterior
 from obj.player_tent.player_tent import PlayerTent
-from obj.tent.tent import TENT_VARIANTS, Tent
+from obj.statue.statue import STATUE_VARIANTS, Statue
+from obj.tent.tent import TENT_VARIANTS, Tent, tent_collision_tiles
 from world_editor.world_data import (
     GRID_HEIGHT,
     GRID_WIDTH,
@@ -38,6 +39,19 @@ class SettlementObjectTests(unittest.TestCase):
             self.assertIn(variant, fence.images)
             self.assertIn(variant, fence.preview_images)
             self.assertEqual((64, 125), fence.images[variant].get_size())
+
+    def test_statue_loads_all_variants_and_blocks_movement(self):
+        statue = Statue()
+        for variant, spec in STATUE_VARIANTS.items():
+            self.assertIn(variant, statue.images)
+            self.assertIn(variant, statue.preview_images)
+            self.assertEqual(spec["size"], statue.images[variant].get_size())
+
+        self.game.world["tiles"][1][1]["object"] = "statue_head"
+        path = self.game.find_path((0, 1), (2, 1))
+        self.assertIsNotNone(path)
+        self.assertNotIn((1, 1), path)
+        self.assertEqual((2, 1), path[-1])
 
     def test_tent_loads_all_variants(self):
         tent = Tent()
@@ -92,26 +106,26 @@ class SettlementObjectTests(unittest.TestCase):
                 (8, 9),
                 (9, 9),
             ],
-            footprint_tiles(5, 5),
+            footprint_tiles(5, 5, (5, 5)),
         )
         # The drawn front-left wall base overhangs the block by one tile row.
         self.assertEqual(
-            footprint_tiles(5, 5) + [(6, 10), (7, 10), (8, 10)],
-            collision_tiles(5, 5),
+            footprint_tiles(5, 5, (5, 5)) + [(6, 10), (7, 10), (8, 10), (9, 10)],
+            collision_tiles(5, 5, "house"),
         )
         # The walls meet the ground at the front corner of the 5 x 5 block.
         self.assertEqual((100, 208), house.ground_anchor((100, 100)))
 
         self.game.world["tiles"][5][5]["object"] = "house"
-        door_tile = house_door_tile(5, 5)
-        self.assertEqual((10, 8), door_tile)
-        self.assertNotIn(door_tile, collision_tiles(5, 5))
+        door_tile = house_door_tile(5, 5, "house")
+        self.assertEqual((10, 7), door_tile)
+        self.assertNotIn(door_tile, collision_tiles(5, 5, "house"))
         self.assertFalse(self.game.is_blocked(*door_tile))
-        for tile in collision_tiles(5, 5):
+        for tile in collision_tiles(5, 5, "house"):
             self.assertTrue(self.game.is_blocked(*tile))
-        self.assertFalse(self.game.is_blocked(10, 5))
-        self.assertFalse(self.game.is_blocked(5, 10))
-        self.assertFalse(self.game.is_blocked(9, 10))
+        self.assertFalse(self.game.is_blocked(11, 5))
+        self.assertFalse(self.game.is_blocked(5, 11))
+        self.assertFalse(self.game.is_blocked(11, 10))
 
     def test_house_doorway_opens_into_a_furnished_room(self):
         interior = HouseInterior()
@@ -216,7 +230,7 @@ class SettlementObjectTests(unittest.TestCase):
         self.game.cancel_attack = lambda: None
         self.game.center_camera_on_player = lambda: None
 
-        self.game.player.x, self.game.player.y = house_door_tile(5, 5)
+        self.game.player.x, self.game.player.y = house_door_tile(5, 5, "house")
         self.game.update_scene_transitions()
 
         self.assertEqual("interior", self.game.scene)
@@ -232,9 +246,18 @@ class SettlementObjectTests(unittest.TestCase):
         self.assertEqual("outdoor", self.game.scene)
         self.assertIs(self.game.outdoor_world, self.game.world)
         self.assertEqual(
-            house_door_exit_tile(5, 5),
+            house_door_exit_tile(5, 5, variant="house"),
             (round(self.game.player.x), round(self.game.player.y)),
         )
+
+    def test_tent_blocks_its_multi_tile_footprint(self):
+        self.game.world["tiles"][5][5]["object"] = "tent"
+        for tile in tent_collision_tiles(5, 5, "tent"):
+            self.assertTrue(self.game.is_blocked(*tile))
+        # Surrounding ground outside the tent canvas remains walkable.
+        self.assertFalse(self.game.is_blocked(6, 5))
+        self.assertFalse(self.game.is_blocked(5, 6))
+        self.assertFalse(self.game.is_blocked(3, 5))
 
     def test_path_routes_around_fence_and_tent(self):
         self.game.world["tiles"][1][1]["object"] = "fence_ne"
@@ -279,6 +302,25 @@ class SettlementObjectTests(unittest.TestCase):
         world = load_world()
         self.assertEqual(GRID_WIDTH, world["width"])
         self.assertEqual(GRID_HEIGHT, world["height"])
+        objects = {
+            cell.get("object")
+            for row in world["tiles"]
+            for cell in row
+            if cell.get("object") is not None
+        }
+        self.assertTrue(any(obj in FENCE_VARIANTS for obj in objects))
+        self.assertTrue(any(obj in STATUE_VARIANTS for obj in objects))
+
+        self.game.world = world
+        self.game._rock_collision_world = None
+        self.game._rock_blocked_tiles = set()
+        self.game._footprint_collision_world = None
+        self.game._footprint_blocked_tiles = set()
+        self.game._house_doors = None
+        self.game._house_doors_world = None
+        path = self.game.find_path((50, 32), (25, 39))
+        self.assertIsNotNone(path)
+        self.assertEqual((25, 39), path[-1])
 
 
 if __name__ == "__main__":

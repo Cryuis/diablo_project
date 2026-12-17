@@ -5,7 +5,7 @@ import math
 from animation.char.player import PlayerAnimation
 
 
-WALK_SPEED = 105.0
+WALK_SPEED = 100.0
 MAX_HEALTH = 100
 MAX_MANA = 100
 HEALTH_REGEN_PER_SECOND = 1.5
@@ -50,6 +50,18 @@ class Player:
         self.mana = max(0.0, self.mana - amount)
 
     def move_to(self, destination):
+        # Moving cancels an in-progress attack or till swing so the warrior does
+        # not keep showing the old facing while walking away.
+        animation = getattr(self, "animation", None)
+        if animation is not None:
+            if hasattr(animation, "attack_remaining"):
+                animation.attack_remaining = 0.0
+            if hasattr(animation, "attack_frame"):
+                animation.attack_frame = None
+            if hasattr(animation, "till_remaining"):
+                animation.till_remaining = 0.0
+            if hasattr(animation, "till_frame"):
+                animation.till_frame = None
         target_x, target_y = destination
         delta_x = target_x - self.x
         delta_y = target_y - self.y

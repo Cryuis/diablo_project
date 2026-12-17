@@ -1,5 +1,7 @@
 """Tent, shelter, and camp prop sprites from village_obj/village.png."""
 
+from pathlib import Path
+
 import pygame
 
 from obj.fence.fence import (
@@ -9,11 +11,17 @@ from obj.fence.fence import (
 )
 
 
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+TENT_ASSET = "assets/village_obj/tent.png"
+TENT_IMAGE_PATH = PROJECT_ROOT / TENT_ASSET
+
+
 TENT_VARIANTS = {
     "tent": {
         "label": "Camp tent",
+        "asset": TENT_ASSET,
         "rect": (3211, 781, 231, 151),
-        "size": (116, 76),
+        "size": (116, 98),
         "offset_y": 14,
         "blocks": True,
     },
@@ -72,6 +80,33 @@ TENT_VARIANTS = {
 # Settlement props keep the same on-screen proportion to fences.
 TENT_SCALE = 4 / 3
 
+# Solid canvas base offsets relative to the tent's front-corner anchor.
+TENT_FOOTPRINT_OFFSETS = (
+    (-1, -2),
+    (-2, -1),
+    (-1, -1),
+    (0, -1),
+    (-1, 0),
+    (0, 0),
+)
+
+
+def tent_collision_tiles(grid_x, grid_y, variant="tent"):
+    """Grid cells occupied by a tent or camp prop."""
+    if variant == "tent":
+        return [
+            (grid_x + offset_x, grid_y + offset_y)
+            for offset_x, offset_y in TENT_FOOTPRINT_OFFSETS
+        ]
+    return [(grid_x, grid_y)]
+
+
+def load_tent_asset():
+    image = pygame.image.load(str(TENT_IMAGE_PATH))
+    if pygame.display.get_surface() is not None:
+        return image.convert_alpha()
+    return image
+
 
 class Tent:
     """Renders camp tents and settlement props from assets/village_obj/village.png."""
@@ -82,7 +117,10 @@ class Tent:
         self.images = {}
         self.preview_images = {}
         for name, spec in TENT_VARIANTS.items():
-            raw = extract_village_cell(self.sheet, spec["rect"])
+            if "asset" in spec:
+                raw = load_tent_asset()
+            else:
+                raw = extract_village_cell(self.sheet, spec["rect"])
             scaled = pygame.transform.smoothscale(
                 raw,
                 (

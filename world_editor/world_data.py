@@ -8,6 +8,7 @@ import pygame
 from obj.fence.fence import FENCE_VARIANTS
 from obj.house.house import HOUSE_VARIANTS
 from obj.rock.rock import ROCK_OBJECT, SMALL_ROCK_OBJECT
+from obj.statue.statue import STATUE_VARIANTS
 from obj.tent.tent import TENT_VARIANTS
 from obj.weed.weed import WEED_OBJECT
 
@@ -31,6 +32,7 @@ ATLAS_SIZES = {
 PLAYER_TENT_OBJECT = "player_tent"
 SUPPORTED_WORLD_OBJECTS = (
     frozenset(FENCE_VARIANTS)
+    | frozenset(STATUE_VARIANTS)
     | frozenset(TENT_VARIANTS)
     | frozenset(HOUSE_VARIANTS)
     | {PLAYER_TENT_OBJECT}

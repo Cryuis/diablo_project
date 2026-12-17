@@ -2,6 +2,61 @@
 
 All notable changes to this project will be documented here.
 
+## [0.1.69] - December 15, 2026
+
+### Changed
+
+- **Town layout refinement**
+  - Clustered the six town buildings around a smaller cobbled square, removed
+    the campsite-style tent and fire props, and kept only a few small market
+    goods. Moved the enterable player cottage farther west and set the initial
+    spawn inside the town square (`world.json`, `main.py`).
+
+## [0.1.68] - December 15, 2026
+
+### Added
+
+- **Town district**
+  - Turned the existing clearing into a cobbled market square with roads to
+    the river and south trail, six varied homes, market shelters, and village
+    props. The new longhouses and cabins have closed doors; the existing
+    cottage remains enterable. The existing 80×65 map had enough room, so it
+    was not enlarged (`world.json`, `main.py`, `obj/house/house.py`).
+- **House art variants**
+  - Added transparent longhouse and cabin sprites from the unused house art
+    (`assets/village_obj/town_longhouse.png`,
+    `assets/village_obj/town_cabin.png`,
+    `tools/prepare_town_house_assets.py`).
+
+## [0.1.67] - December 15, 2026
+
+### Fixed
+
+- **Visible watering on farm plots**
+  - Strengthened the wet-soil sheen and show it on both tilled and seeded
+    plots. The effect fades with soil moisture and uses cached overlay
+    surfaces (`main.py`).
+
+## [0.1.66] - December 15, 2026
+
+### Changed
+
+- **Watering can works on any ground tile**
+  - The player can use the watering action on any ground tile. It consumes a
+    charge and plays the can action everywhere, but only outdoor tilled plots
+    gain moisture or advance crop care; other tiles have no lasting effect.
+    Water tiles remain dedicated refill targets (`main.py`).
+
+## [0.1.65] - December 15, 2026
+
+### Changed
+
+- **Water any outdoor ground tile**
+  - The watering can can now water unworked or already-watered ground, not
+    only dry tilled soil. Watering refreshes the tile's moisture timer and
+    uses one charge, while water tiles remain refill targets
+    (`main.py`).
+
 ## [0.1.64] - December 15, 2026
 
 ### Fixed

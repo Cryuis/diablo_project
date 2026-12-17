@@ -30,6 +30,7 @@ from obj.rock.rock import (
     Rock,
     rock_collision_tiles,
 )
+from obj.statue.statue import STATUE_VARIANTS, Statue
 from obj.tent.tent import TENT_VARIANTS, Tent
 from obj.tree.tree import TREE_ASSET, Tree
 from obj.weed.weed import WEED_OBJECT, Weed
@@ -112,6 +113,7 @@ class WorldEditor:
         self.weed = Weed()
         self.practice_dummy = PracticeDummy()
         self.fence = Fence()
+        self.statue = Statue()
         self.house = House()
         self.tent = Tent(sheet=self.fence.sheet)
         self.player_tent = PlayerTent(self.tent.images["tent"])
@@ -170,6 +172,15 @@ class WorldEditor:
                     "name": spec["label"],
                     "layer": "object",
                     "image": self.fence.preview_images[variant_name],
+                }
+            )
+        for variant_name, spec in STATUE_VARIANTS.items():
+            palette.append(
+                {
+                    "asset": variant_name,
+                    "name": spec["label"],
+                    "layer": "object",
+                    "image": self.statue.preview_images[variant_name],
                 }
             )
         for variant_name, spec in TENT_VARIANTS.items():
@@ -375,12 +386,14 @@ class WorldEditor:
             for anchor_x, tile in enumerate(row):
                 if tile.get("object") not in HOUSE_VARIANTS:
                     continue
-                if (grid_x, grid_y) in collision_tiles(anchor_x, anchor_y):
+                if (grid_x, grid_y) in collision_tiles(
+                    anchor_x, anchor_y, tile.get("object")
+                ):
                     tile["object"] = None
 
-    def house_placement_is_clear(self, grid_x, grid_y):
+    def house_placement_is_clear(self, grid_x, grid_y, variant="house"):
         """Return whether a cottage can fit without covering another object."""
-        footprint = set(collision_tiles(grid_x, grid_y))
+        footprint = set(collision_tiles(grid_x, grid_y, variant))
         for anchor_y, row in enumerate(self.world["tiles"]):
             for anchor_x, tile in enumerate(row):
                 world_object = tile.get("object")
@@ -388,7 +401,7 @@ class WorldEditor:
                     continue
                 if world_object in HOUSE_VARIANTS:
                     if footprint.intersection(
-                        collision_tiles(anchor_x, anchor_y)
+                        collision_tiles(anchor_x, anchor_y, world_object)
                     ):
                         return False
                 elif world_object in ROCK_OBJECTS:
@@ -427,7 +440,9 @@ class WorldEditor:
                 if (anchor_x, anchor_y) == (grid_x, grid_y):
                     continue
                 if world_object in HOUSE_VARIANTS:
-                    other_footprint = set(collision_tiles(anchor_x, anchor_y))
+                    other_footprint = set(
+                        collision_tiles(anchor_x, anchor_y, world_object)
+                    )
                 elif world_object in ROCK_OBJECTS:
                     other_footprint = set(
                         rock_collision_tiles(anchor_x, anchor_y, world_object)
@@ -468,11 +483,15 @@ class WorldEditor:
                         self.status = "That tile is inside a rock's solid base."
                         return
         if selected["layer"] == "object" and selected["asset"] in HOUSE_VARIANTS:
-            for tile_x, tile_y in collision_tiles(grid_x, grid_y):
+            for tile_x, tile_y in collision_tiles(
+                grid_x, grid_y, selected["asset"]
+            ):
                 if not (0 <= tile_x < GRID_WIDTH and 0 <= tile_y < GRID_HEIGHT):
                     self.status = "House does not fit inside the map."
                     return
-            if not self.house_placement_is_clear(grid_x, grid_y):
+            if not self.house_placement_is_clear(
+                grid_x, grid_y, selected["asset"]
+            ):
                 self.status = "Clear the house footprint before placing it."
                 return
         if selected["layer"] in ("tree", "practice_dummy", "object"):
@@ -675,6 +694,12 @@ class WorldEditor:
                 self.practice_dummy.draw(surface, ground_position)
             elif drawable_type in FENCE_VARIANTS:
                 self.fence.draw(
+                    surface,
+                    ground_position,
+                    variant=drawable_type,
+                )
+            elif drawable_type in STATUE_VARIANTS:
+                self.statue.draw(
                     surface,
                     ground_position,
                     variant=drawable_type,
