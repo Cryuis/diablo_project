@@ -1720,7 +1720,12 @@ class GridGame:
             self.exit_house()
 
     def house_target_alpha(self, grid_x, grid_y):
-        """Opacity this cottage/kubo needs to keep the player visible."""
+        """Opacity this cottage/kubo needs to keep the player visible.
+
+        Only fades when the player is *behind* the house (further from the
+        camera, higher on screen).  When the player is in front or not
+        overlapping, the house stays fully opaque.
+        """
         variant = self.world["tiles"][grid_y][grid_x].get("object", "house")
         # Kubo never fades — it stays fully opaque at all times.
         if variant == "kubo":
@@ -1731,11 +1736,16 @@ class GridGame:
         player_rect = self.player.get_rect(
             self.tile_center(self.player.x, self.player.y)
         )
-        # Always fade when sprites overlap so the player is never cut off
-        # by a house/cottage regardless of depth order.
+        # No overlap → fully opaque.
         if not house_rect.colliderect(player_rect):
             return 255.0
-        return HOUSE_OCCLUDED_ALPHA
+        # Player is behind the house when their bottom edge is higher on
+        # screen (smaller screen_y) than the house's bottom edge.  Only then
+        # does the house occlude the player and need to fade.
+        if player_rect.bottom < house_rect.bottom:
+            return HOUSE_OCCLUDED_ALPHA
+        # Player is in front of the house → fully opaque.
+        return 255.0
 
     def update_house_fades(self, delta_seconds):
         fade_step = HOUSE_FADE_SPEED * delta_seconds

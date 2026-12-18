@@ -18369,7 +18369,7 @@
         "overlay": null,
         "tree": false,
         "practice_dummy": false,
-        "object": "kubo"
+        "object": "closed_kubo"
       },
       {
         "ground": {
@@ -24050,7 +24050,7 @@
         "overlay": null,
         "tree": false,
         "practice_dummy": false,
-        "object": "house"
+        "object": "player_house"
       },
       {
         "ground": {
@@ -49841,7 +49841,7 @@
         "overlay": null,
         "tree": false,
         "practice_dummy": false,
-        "object": "house"
+        "object": "closed_house"
       },
       {
         "ground": {
