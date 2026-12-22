@@ -40,6 +40,7 @@ ITEM_SLOT_COUNT = 8
 WATERING_CAN_CAPACITY = 5
 HOE_ICON_PATH = Path(__file__).resolve().parents[2] / "assets/HUD/hoe.png"
 AXE_ICON_PATH = Path(__file__).resolve().parents[2] / "assets/HUD/axe.png"
+PICKAXE_ICON_PATH = Path(__file__).resolve().parents[2] / "assets/HUD/pickaxe.png"
 WATERED_CAN_ICON_PATH = Path(__file__).resolve().parents[2] / "assets/HUD/watered can.png"
 EMPTY_CAN_ICON_PATH = Path(__file__).resolve().parents[2] / "assets/HUD/watering can.png"
 CABBAGE_SEED_ICON_PATH = Path(__file__).resolve().parents[2] / "assets/HUD/cabbage.jpeg"
@@ -283,6 +284,15 @@ class Hud:
             "description": "Five cabbage seeds. Plant them in tilled soil.",
             "icon": CABBAGE_SEED_ICON_PATH,
             "count": 5,
+        }
+        try:
+            _pickaxe_icon = pygame.image.load(str(PICKAXE_ICON_PATH)).convert_alpha()
+        except (pygame.error, FileNotFoundError, OSError):
+            _pickaxe_icon = None
+        self.item_slots[4] = {
+            "name": "Pickaxe",
+            "description": "A miner's pickaxe. Good for breaking stone.",
+            "icon": _pickaxe_icon if _pickaxe_icon is not None else PICKAXE_ICON_PATH,
         }
         self.quit_requested = False
         self._panel_buttons = []

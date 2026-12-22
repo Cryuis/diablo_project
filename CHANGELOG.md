@@ -2,6 +2,36 @@
 
 All notable changes to this project will be documented here.
 
+## [0.1.70] - December 23, 2026
+
+### Fixed
+
+- **NPC animation direction**
+  - The NPC now draws from the 8-direction `assets/char/npc/npc_diagonal.png`
+    sprite sheet (one figure per direction row) instead of stacking figures in
+    each cell. It faces the way it walks using isometric screen-dominant facing,
+    so it no longer moonwalks or shows the wrong profile when walking
+    diagonally (`obj/npc/npc.py`).
+
+### Changed
+
+- **NPC size**
+  - The NPC stands at the same height as the player (~65 px figure height), scaled
+    proportionally from its source art so it looks natural instead of stretched
+    or slender (`obj/npc/npc.py`).
+- **NPC walk speed**
+  - Slowed the NPC from 105 to 50 px/s, so it walks at half the player's speed
+    and its distance-based walk cycle stays in sync with its movement
+    (`obj/npc/npc.py`).
+
+### Added
+
+- **NPC player avoidance**
+  - The NPC never walks onto the player's tile or within two grid cells of the
+    player. Wandering destinations and path steps avoid the player, and if the
+    player moves into the NPC's next tile the NPC stops and idles instead of
+    getting stuck (`obj/npc/npc.py`).
+
 ## [0.1.69] - December 15, 2026
 
 ### Changed

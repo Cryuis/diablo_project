@@ -80,6 +80,11 @@ PARTICLE_ALPHA = 184
 PARTICLE_SIZE = 3
 PARTICLE_PIXEL_SIZE = 2
 TREE_MAX_HITS = 9
+# Mining a boulder reuses the same swing rhythm as chopping.
+MINE_ACTION_INTERVAL = 1.0
+# A boulder needs several pickaxe hits before it breaks.
+ROCK_MIN_HITS = 4
+ROCK_MAX_HITS = 7
 LOG_ITEM_NAME = "Logs"
 # A sapling is recovered when a tree is felled, so it can be replanted.
 SAPLING_ITEM_NAME = "Sapling"
@@ -88,6 +93,9 @@ SAPLING_ICON_PATH = "assets/HUD/sapling.png"
 WOOD_ITEM_NAME = "Wood"
 WOOD_ICON_PATH = "assets/HUD/logs.png"
 AXE_ITEM_NAME = "Axe"
+PICKAXE_ITEM_NAME = "Pickaxe"
+STONE_ITEM_NAME = "Stone"
+STONE_ICON_PATH = "assets/tiles/rock.png"
 # Tile asset used to show a planted sapling / wood stake on the ground.
 SAPLING_TILE = "assets/tiles/settlement/wood_floor_0.png"
 WOOD_TILE = "assets/tiles/settlement/wood_floor_0.png"
@@ -416,6 +424,12 @@ class GridGame:
         self.chopping_target = None
         self.axe_target = None
         self.chop_cooldown = 0.0
+        self.mine_target = None
+        self.pickaxe_target = None
+        self.mine_cooldown = 0.0
+        # Per-boulder number of pickaxe hits still needed before it breaks.
+        self.rock_hits = {}
+        self.rock_hit_counts = self.rock_hits
         self.tree_fall_remaining = {}
         self.tree_fall_directions = {}
         # Per-tree number of axe hits still needed before the tree falls.
@@ -805,6 +819,13 @@ class GridGame:
         item = hud.selected_item()
         return item is not None and item.get("name") == AXE_ITEM_NAME
 
+    def pickaxe_ready(self):
+        hud = getattr(self, "hud", None)
+        if hud is None:
+            return False
+        item = hud.selected_item()
+        return item is not None and item.get("name") == PICKAXE_ITEM_NAME
+
     def watering_can_ready(self):
         hud = getattr(self, "hud", None)
         item = hud.selected_item() if hud is not None else None
@@ -1114,6 +1135,15 @@ class GridGame:
     is_chopable_tile = is_choppable
     is_tree_choppable = is_choppable
 
+    def is_mineable(self, grid_x, grid_y):
+        """A placed boulder can be mined with the pickaxe."""
+        if getattr(self, "scene", "outdoor") != "outdoor":
+            return False
+        if not self.is_inside_grid(grid_x, grid_y):
+            return False
+        tile = self.world["tiles"][grid_y][grid_x]
+        return tile.get("object") in ROCK_OBJECTS
+
     def current_step_tile(self):
         move_target = getattr(self.player, "move_target", None)
         if move_target is not None:
@@ -1271,6 +1301,12 @@ class GridGame:
         # swaps to the interaction variant over it.
         try:
             if self.axe_ready() and self.is_choppable(*self.hover_tile):
+                return True
+        except Exception:
+            pass
+        # A boulder reads as interactable while the pickaxe is readied.
+        try:
+            if self.pickaxe_ready() and self.is_mineable(*self.hover_tile):
                 return True
         except Exception:
             pass
@@ -1660,6 +1696,12 @@ class GridGame:
         self.held_movement_keys.clear()
         self.cancel_attack()
         self.cancel_till()
+        self.cancel_mine()
+        self.mine_target = None
+        self.pickaxe_target = None
+        self.mine_cooldown = 0.0
+        self._rock_collision_world = None
+        self._rock_blocked_tiles = set()
         self.hover_tile = None
         self._footprint_blocked_tiles = None
         self.house_alpha.clear()
@@ -1955,11 +1997,34 @@ class GridGame:
         self.chopping_target = target
         self.axe_target = target
 
+    def start_mine(self, target):
+        self.cancel_attack()
+        self.cancel_till()
+        self.cancel_seed()
+        self.cancel_chop()
+        if not self.move_player_into_attack_range(target):
+            return
+        self.mouse_move_held = False
+        self.mouse_destination = None
+        self.mine_target = target
+        self.pickaxe_target = target
+
     def cancel_chop(self):
         self.chop_target = None
         self.chopping_target = None
         self.axe_target = None
         self.till_target = None
+
+    def cancel_mine(self):
+        self.mine_target = None
+        self.pickaxe_target = None
+        self.till_target = None
+        animation = getattr(getattr(self, "player", None), "animation", None)
+        if animation is not None:
+            if hasattr(animation, "till_remaining"):
+                animation.till_remaining = 0.0
+            if hasattr(animation, "till_frame"):
+                animation.till_frame = None
 
     # Aliases.
     start_chopping = start_chop
@@ -2083,6 +2148,72 @@ class GridGame:
 
     def _required_tree_hits(self, grid_x, grid_y):
         return 6 + ((int(grid_x) + int(grid_y) * 3) % 4)
+
+    def _rock_hit_count_dict(self):
+        hits = getattr(self, "rock_hits", None)
+        if not isinstance(hits, dict):
+            hits = {}
+            self.rock_hits = hits
+        self.rock_hit_counts = hits
+        return hits
+
+    def _required_rock_hits(self, grid_x, grid_y):
+        return ROCK_MIN_HITS + (
+            (int(grid_x) + int(grid_y) * 2) % (ROCK_MAX_HITS - ROCK_MIN_HITS + 1)
+        )
+
+    def update_mine(self, delta_seconds):
+        self.mine_cooldown = max(0.0, self.mine_cooldown - delta_seconds)
+        if self.mine_target is None:
+            self.mine_target = getattr(self, "pickaxe_target", None)
+        if self.mine_target is None:
+            return
+        grid_x, grid_y = self.mine_target
+        if not self.is_mineable(grid_x, grid_y):
+            self.mine_target = None
+            self.pickaxe_target = None
+            return
+        if not self.is_in_attack_range(self.mine_target):
+            if self.player.move_target is not None or self.move_path:
+                return
+            if not self.move_player_into_attack_range(self.mine_target):
+                self.mine_target = None
+                self.pickaxe_target = None
+                return
+            return
+        if self.mine_cooldown > 0 or self.is_player_swinging():
+            return
+
+        self.player.till(
+            grid_x - self.player.x,
+            grid_y - self.player.y,
+        )
+        self.mine_cooldown = MINE_ACTION_INTERVAL
+        hits = self._rock_hit_count_dict()
+        tile_key = (grid_x, grid_y)
+        if tile_key not in hits:
+            hits[tile_key] = self._required_rock_hits(grid_x, grid_y)
+        hits[tile_key] = max(0, int(hits[tile_key]) - 1)
+        remaining = int(hits[tile_key])
+
+        self.spawn_rock_particles(
+            grid_x,
+            grid_y,
+            count=12 if remaining <= 0 else 6,
+        )
+
+        if remaining <= 0:
+            tile = self.world["tiles"][grid_y][grid_x]
+            tile["object"] = None
+            self._rock_collision_world = None
+            self.add_hud_message("You break the stone.")
+            self._add_stone_to_inventory()
+            self.mine_target = None
+            self.pickaxe_target = None
+        else:
+            self.add_hud_message("You strike the stone.")
+            self.pickaxe_target = (grid_x, grid_y)
+            self.mine_target = (grid_x, grid_y)
 
     def update_chop(self, delta_seconds):
         self.chop_cooldown = max(0.0, self.chop_cooldown - delta_seconds)
@@ -2370,6 +2501,59 @@ class GridGame:
     emit_leaf_particles = spawn_leaf_particles
     emit_particles = spawn_leaf_particles
 
+    def spawn_rock_particles(self, *args, **kwargs):
+        """Stone chips emitted by each pickaxe impact on a boulder."""
+        tile = None
+        if kwargs.get("tile") is not None:
+            tile = kwargs["tile"]
+        elif kwargs.get("position") is not None:
+            tile = kwargs["position"]
+        elif len(args) == 1 and isinstance(args[0], (tuple, list)):
+            tile = tuple(args[0])
+        elif len(args) >= 2:
+            tile = (args[0], args[1])
+        else:
+            tile = getattr(self, "mine_target", None)
+        if not (isinstance(tile, (tuple, list)) and len(tile) == 2):
+            return []
+        grid_x, grid_y = int(tile[0]), int(tile[1])
+        try:
+            center_x, center_y = self.tile_center(grid_x, grid_y)
+        except Exception:
+            center_x, center_y = 0.0, 0.0
+        count = int(kwargs.get("count", kwargs.get("amount", 8)))
+        if count < 1:
+            count = 1
+        colors = (
+            (150, 150, 155),
+            (120, 120, 130),
+            (180, 180, 190),
+            (110, 110, 120),
+        )
+        particles = self._particle_list()
+        spawned = []
+        for _ in range(count):
+            vx = random.uniform(-35.0, 35.0)
+            vy = random.uniform(-90.0, -30.0)
+            life = random.uniform(0.3, 0.6)
+            color = random.choice(colors)
+            size = random.randint(PARTICLE_PIXEL_SIZE, PARTICLE_SIZE)
+            particle = _LeafParticle(
+                center_x + random.uniform(-24.0, 24.0),
+                center_y - random.uniform(60.0, 110.0),
+                vx,
+                vy,
+                life,
+                color,
+                size,
+                PARTICLE_OPACITY,
+            )
+            particles.append(particle)
+            spawned.append(particle)
+        return spawned
+
+    spawn_rock_chips = spawn_rock_particles
+
     def update_particles(self, delta_seconds=0.0):
         try:
             dt = float(delta_seconds)
@@ -2572,9 +2756,31 @@ class GridGame:
         elif hasattr(hud, "inventory"):
             hud.inventory.append(item)
 
+    def _add_stone_to_inventory(self):
+        hud = getattr(self, "hud", None)
+        if hud is None:
+            return
+        item = {
+            "name": STONE_ITEM_NAME,
+            "description": "A chunk of broken stone.",
+            "icon": STONE_ICON_PATH,
+            "count": 1,
+        }
+        add = getattr(hud, "add_to_inventory", None)
+        if not callable(add):
+            add = getattr(hud, "_add_to_inventory", None)
+        if callable(add):
+            add(item)
+        elif hasattr(hud, "inventory"):
+            hud.inventory.append(item)
+        message = getattr(hud, "add_message", None)
+        if callable(message):
+            message("You gather stone.")
+
     # Aliases.
     add_sapling_to_inventory = _add_sapling_to_inventory
     add_wood_to_inventory = _add_wood_to_inventory
+    add_stone_to_inventory = _add_stone_to_inventory
 
     # Aliases.
     update_chopping = update_chop
@@ -2869,6 +3075,13 @@ class GridGame:
                 ):
                     self.start_chop(destination)
                     return True
+                if (
+                    destination is not None
+                    and self.pickaxe_ready()
+                    and self.is_mineable(*destination)
+                ):
+                    self.start_mine(destination)
+                    return True
                 self.cancel_till()
                 self.cancel_seed()
                 if destination is None and getattr(self, "player", None) is not None:
@@ -3054,6 +3267,7 @@ class GridGame:
         self.update_water_tile(delta_seconds)
         self.update_till(delta_seconds)
         self.update_chop(delta_seconds)
+        self.update_mine(delta_seconds)
         self.update_seed(delta_seconds)
         self.update_harvest()
         # Soil dries gradually. Crops only accumulate growth while moist.

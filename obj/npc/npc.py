@@ -1,4 +1,15 @@
-"""Town NPC that wanders the square and goes home at night."""
+"""Town NPC that wanders the square and goes home at night.
+
+Town NPC using the 8-direction ``npc_diagonal.png`` sprite sheet.
+
+The sheet is 8 columns x 8 rows: eight animation frames for each of the
+eight visual directions.  Rows were checked against the supplied artwork:
+    0 = front, 1 = front-right, 2 = right profile, 3 = back-right,
+    4 = back, 5 = back-left, 6 = left profile, 7 = front-left.
+
+The image is 1344 x 756, so row boundaries are calculated proportionally
+(94 or 95 pixels high) rather than assuming an integer cell height.
+"""
 
 import math
 import random
@@ -7,37 +18,47 @@ from pathlib import Path
 import pygame
 
 
-NPC_IMAGE_PATH = Path(__file__).resolve().parents[2] / "assets/char/npc/npc1.png"
-NPC_DIAGONAL_IMAGE_PATH = Path(__file__).resolve().parents[2] / "assets/char/npc/npc_diagonals.png"
-# The sprite sheet is an 8 x 4 grid (8 frames, 4 rows) of 168 x 189 px cells.
-# Verified against npc1.png artwork:
-#   Row 0 = east/right  (character faces right, profile view)
-#   Row 1 = west/left   (character faces left, profile view)
-#   Row 2 = south/down  (character faces away from camera, back view - moving down on screen)
-#   Row 3 = north/up    (character faces toward camera, front view - moving up on screen)
-# The diagonal sheet (npc_diagonals.png) provides the four intercardinal rows:
-#   Row 0 = northwest   (character faces back-left diagonal)
-#   Row 1 = northeast   (character faces front-right diagonal)
-#   Row 2 = southeast   (character faces front-right diagonal toward camera)
-#   Row 3 = southwest   (character faces back-left diagonal)
-# Combined 8-direction order (clockwise from east):
-#   0 = east, 1 = northeast, 2 = north, 3 = northwest,
-#   4 = west, 5 = southwest, 6 = south, 7 = southeast
-NPC_FRAME_WIDTH = 168
-NPC_FRAME_HEIGHT = 189
-# The sheet is high-resolution, so scale it down to the player's size.
-NPC_SCALE = 0.4
-# One walk cycle uses the eight frames of a row.
+NPC_IMAGE_PATH = Path(__file__).resolve().parents[2] / "assets/char/npc/npc_diagonal.png"
+# The sprite sheet is an 8 x 8 grid (8 frames, 8 direction rows).  Cell size is
+# derived from the loaded sheet in ``__init__`` so the subsurface rects always
+# line up with the artwork (npc_diagonal.png is 1344 x 756).
 NPC_FRAME_COUNT = 8
 NPC_FRAME_DURATION = 1.0 / 8.0
+# Target sprite height so the NPC stands the same height as the player.  The
+# player's walk sprite cell is 96 x 96 but its figure is only ~65 px tall
+# (the rest is padding); the NPC's source figure is ~86 px tall in a ~94 px
+# cell.  Scaling the NPC cell so its figure height equals the player's figure
+# height (~65) makes them stand at the same height on the ground.
+#   npc cell height = 94 * (65 / 86) ≈ 71 px, width scales proportionally (~127 px)
+NPC_TARGET_HEIGHT = 71
 NPC_DIRECTION_COUNT = 8
 NPC_DIRECTIONS = ("east", "northeast", "north", "northwest",
                   "west", "southwest", "south", "southeast")
+# Direction index order is E, NE, N, NW, W, SW, S, SE.
+# The supplied sprite rows run front, front-right, right, back-right,
+# back, back-left, left, front-left.  Convert direction index to sprite row.
+NPC_ROW_FOR_DIRECTION = (2, 3, 4, 5, 6, 7, 0, 1)
 NPC_HOME_TILE = (48, 27)
-NPC_WALK_SPEED = 105.0
+NPC_WALK_SPEED = 50.0
+# Distance-based walk cycle, mirroring the player's animation: the walk frame
+# advances by how far the NPC has actually moved on screen (not by a timer), so
+# the feet stay in sync with the ground. One full 8-frame step cycle covers this
+# many screen pixels. Lower = quicker steps; raise it to lengthen the stride.
+# Match the player's walk-cycle timing (0.52s per cycle) so the legs don't
+# spin faster than the body moves forward (which looks like moonwalking).
+# 0.52s * 50 speed ≈ 26px per cycle.
+NPC_WALK_CYCLE_DISTANCE = 26.0
+NPC_FRAME_DISTANCE = NPC_WALK_CYCLE_DISTANCE / NPC_FRAME_COUNT
+# Screen projection for one grid tile (HALF_TILE_WIDTH, HALF_TILE_HEIGHT), the
+# same isometric projection the player uses to measure movement distance.
+NPC_SCREEN_TILE_WIDTH = 25
+NPC_SCREEN_TILE_HEIGHT = 12
 NPC_FADE_SPEED = 200.0
 # Keep the NPC on foot: it walks, never runs.
 NPC_RUN_SPEED = NPC_WALK_SPEED
+# Minimum grid distance the NPC keeps from the player so it never walks into or
+# gets stuck on the player.
+NPC_PLAYER_MIN_DIST = 2
 
 
 def _is_night(game):
@@ -58,55 +79,32 @@ def _is_night(game):
 
 class NPC:
     def __init__(self, start_x, start_y):
-        # Load every direction row so the NPC can face where it walks.
-        # Cardinal directions come from npc1.png; intercardinal directions
-        # come from npc_diagonals.png.
-        cardinal_sheet = pygame.image.load(str(NPC_IMAGE_PATH))
+        sheet = pygame.image.load(str(NPC_IMAGE_PATH))
         if pygame.display.get_surface() is not None:
-            cardinal_sheet = cardinal_sheet.convert_alpha()
+            sheet = sheet.convert_alpha()
 
-        diagonal_sheet = pygame.image.load(str(NPC_DIAGONAL_IMAGE_PATH))
-        if pygame.display.get_surface() is not None:
-            diagonal_sheet = diagonal_sheet.convert_alpha()
-
-        # Map each 8-direction index to (source_sheet, row_on_sheet).
-        # 0=east(cardinal row 0), 1=northeast(diagonal row 1),
-        # 2=north(cardinal row 3 - front view when moving up), 3=northwest(diagonal row 0),
-        # 4=west(cardinal row 1), 5=southwest(diagonal row 3),
-        # 6=south(cardinal row 2 - back view when moving down), 7=southeast(diagonal row 2)
-        direction_sources = [
-            (cardinal_sheet, 0),
-            (diagonal_sheet, 1),
-            (cardinal_sheet, 3),
-            (diagonal_sheet, 0),
-            (cardinal_sheet, 1),
-            (diagonal_sheet, 3),
-            (cardinal_sheet, 2),
-            (diagonal_sheet, 2),
-        ]
-
+        # The supplied diagonal sheet has 8 frames across and 8 direction rows.
+        # Use proportional boundaries because 756 / 8 = 94.5 pixels; this
+        # safely alternates 94- and 95-pixel rows without dropping pixels.
+        sheet_w, sheet_h = sheet.get_width(), sheet.get_height()
+        # Scale each frame so the NPC stands the same height as the player.
+        # Width scales proportionally to keep the natural aspect ratio.
+        target_h = NPC_TARGET_HEIGHT
         self.direction_frames = []
-        for direction_index in range(NPC_DIRECTION_COUNT):
-            sheet, row = direction_sources[direction_index]
+        for row in range(NPC_DIRECTION_COUNT):
             row_frames = []
+            top = round(row * sheet_h / NPC_DIRECTION_COUNT)
+            bottom = round((row + 1) * sheet_h / NPC_DIRECTION_COUNT)
             for frame_index in range(NPC_FRAME_COUNT):
-                rect = pygame.Rect(
-                    frame_index * NPC_FRAME_WIDTH,
-                    row * NPC_FRAME_HEIGHT,
-                    NPC_FRAME_WIDTH,
-                    NPC_FRAME_HEIGHT,
-                )
+                left = round(frame_index * sheet_w / NPC_FRAME_COUNT)
+                right = round((frame_index + 1) * sheet_w / NPC_FRAME_COUNT)
+                rect = pygame.Rect(left, top, right - left, bottom - top)
                 frame = sheet.subsurface(rect).copy()
                 if pygame.display.get_surface() is not None:
                     frame = frame.convert_alpha()
-                if NPC_SCALE != 1.0:
-                    frame = pygame.transform.scale(
-                        frame,
-                        (
-                            max(1, round(frame.get_width() * NPC_SCALE)),
-                            max(1, round(frame.get_height() * NPC_SCALE)),
-                        ),
-                    )
+                if frame.get_height() != target_h:
+                    new_w = max(1, round(frame.get_width() * target_h / frame.get_height()))
+                    frame = pygame.transform.scale(frame, (new_w, target_h))
                 row_frames.append(frame)
             self.direction_frames.append(row_frames)
 
@@ -123,8 +121,8 @@ class NPC:
 
         # Start facing east.
         self.direction_index = 0
-        self.direction_row = 0
-        self.row = 0
+        self.direction_row = NPC_ROW_FOR_DIRECTION[self.direction_index]
+        self.row = self.direction_row
         self.direction = NPC_DIRECTIONS[self.direction_index]
         self.facing = self.direction
 
@@ -134,8 +132,17 @@ class NPC:
         self.animation_timer = 0.0
         self.animation_elapsed = 0.0
         self.animation_time = 0.0
+        # Distance-based walk cycle (like the player): total screen pixels the
+        # NPC has moved, wrapped into one walk cycle to pick the walk frame.
+        self.animation_distance = 0.0
         self.is_walking = False
         self.walking = False
+        # Idle holds the first frame of the current facing row, with a gentle
+        # breathing bob so the NPC does not look frozen while standing.
+        self.idle_frame = 0
+        self.idle_timer = 0.0
+        self.idle_time = 0.0
+        self._last_direction_index = self.direction_index
 
         self.image = self.direction_frames[self.direction_index][0]
         self.x = float(start_x)
@@ -220,10 +227,20 @@ class NPC:
                 index = int(direction)
         if index is None:
             index = getattr(self, "direction_index", 0)
-        index = max(0, min(len(rows) - 1, int(index)))
+        # direction_index identifies a screen-facing direction; direction_row
+        # is the corresponding visual row in the eight-row sprite sheet.
+        index = max(0, min(NPC_DIRECTION_COUNT - 1, int(index)))
+        # Restart the walk cycle whenever the facing direction changes so the
+        # NPC never appears frozen mid-stride in its new pose.  Reset both the
+        # frame index and the accumulated walk distance (distance-based cycle)
+        # so the new direction starts cleanly from frame 0.
+        if index != getattr(self, "direction_index", None):
+            self.frame_index = 0
+            self.animation_timer = 0.0
+            self.animation_distance = 0.0
         self.direction_index = index
-        self.direction_row = index
-        self.row = index
+        self.direction_row = NPC_ROW_FOR_DIRECTION[index]
+        self.row = self.direction_row
         if index < len(NPC_DIRECTIONS):
             self.direction = NPC_DIRECTIONS[index]
         else:
@@ -232,31 +249,28 @@ class NPC:
 
     @staticmethod
     def _direction_index_for_delta(dx, dy):
+        """Return the closest of eight directions after isometric projection.
+
+        NPC path coordinates are grid coordinates. Convert their delta to
+        screen-space first, then select the nearest 45-degree facing. This
+        makes diagonal sprite rows match the direction the NPC visibly travels.
+        """
         try:
             dx = float(dx)
             dy = float(dy)
         except (TypeError, ValueError):
             return None
+
         if dx == 0 and dy == 0:
             return None
-        # Intercardinal movement: both dx and dy non-zero -> diagonal row.
-        if dx != 0 and dy != 0:
-            # 1=northeast, 3=northwest, 5=southwest, 7=southeast
-            if dx > 0 and dy < 0:
-                return 1
-            if dx < 0 and dy < 0:
-                return 3
-            if dx < 0 and dy > 0:
-                return 5
-            return 7  # dx > 0 and dy > 0 -> southeast
-        # Cardinal movement: only one component non-zero.
-        if dx > 0:
-            return 0  # east
-        if dx < 0:
-            return 4  # west
-        if dy < 0:
-            return 2  # north
-        return 6  # dy > 0 -> south
+
+        screen_dx = (dx - dy) * NPC_SCREEN_TILE_WIDTH
+        screen_dy = (dx + dy) * NPC_SCREEN_TILE_HEIGHT
+
+        # atan2 uses positive Y downward on screen; negate Y so the index order
+        # remains E, NE, N, NW, W, SW, S, SE.
+        angle = math.atan2(-screen_dy, screen_dx)
+        return int(round(angle / (math.pi / 4.0))) % NPC_DIRECTION_COUNT
 
     def direction_row_for_delta(self, dx, dy):
         index = self._direction_index_for_delta(dx, dy)
@@ -279,11 +293,20 @@ class NPC:
         if index is not None:
             self._set_direction(index)
 
-    def _start_next_step(self):
+    def _start_next_step(self, game=None):
         if not self.move_path:
             self.move_target = None
             return
         destination = self.move_path.pop(0)
+        # Don't walk into the player: if the player is on (or right next to)
+        # the next tile, stop here and pick a new destination later instead of
+        # getting stuck.
+        if game is not None and self._is_too_close_to_player(game, *destination):
+            self.move_target = None
+            self.move_path = []
+            self.state = "idle"
+            self.idle_timer = random.uniform(2.0, 6.0)
+            return
         delta_x = destination[0] - self.x
         delta_y = destination[1] - self.y
         index = self._direction_index_for_delta(delta_x, delta_y)
@@ -305,6 +328,9 @@ class NPC:
     def move_to(self, game, destination):
         if not game.is_inside_grid(*destination):
             return False
+        # Never walk onto the player's tile or right next to the player.
+        if self._is_too_close_to_player(game, *destination):
+            return False
         start = (round(self.x), round(self.y))
         if start == destination:
             self.move_target = None
@@ -321,7 +347,9 @@ class NPC:
         if path is None:
             return False
         self.move_path = path
-        self._start_next_step()
+        self._start_next_step(game)
+        self.idle_frame = 0
+        self.idle_timer = 0.0
         self.state = "walking"
         return True
 
@@ -329,9 +357,42 @@ class NPC:
         for _ in range(100):
             x = random.randint(40, 60)
             y = random.randint(20, 42)
-            if game.is_inside_grid(x, y) and not game.is_blocked(x, y):
+            if (
+                game.is_inside_grid(x, y)
+                and not game.is_blocked(x, y)
+                and not self._is_too_close_to_player(game, x, y)
+            ):
                 return (x, y)
         return None
+
+    def _is_too_close_to_player(self, game, x, y):
+        """True if grid tile (x, y) is the player's tile or within
+        NPC_PLAYER_MIN_DIST of the player."""
+        player = getattr(game, "player", None)
+        if player is None:
+            return False
+        px, py = round(player.x), round(player.y)
+        if (x, y) == (px, py):
+            return True
+        return abs(x - px) + abs(y - py) <= NPC_PLAYER_MIN_DIST
+
+    def _advance_walk(self, distance):
+        """Advance the walk cycle by screen distance moved.
+
+        This mirrors the player's ``PlayerAnimation.advance``: instead of a
+        timer, the walk frame is a function of how far the NPC has physically
+        travelled, so the feet stay planted on the ground.
+        """
+        if not hasattr(self, "animation_distance"):
+            self.animation_distance = 0.0
+        self.animation_distance = (
+            self.animation_distance + distance
+        ) % NPC_WALK_CYCLE_DISTANCE
+        self.frame_index = (
+            int(self.animation_distance / NPC_FRAME_DISTANCE) % NPC_FRAME_COUNT
+        )
+        self.animation_frame = self.frame_index
+        self.current_frame = self.frame_index
 
     def _update_animation(self, delta_seconds, walking, direction=None):
         self.is_walking = bool(walking)
@@ -363,31 +424,35 @@ class NPC:
                 index = int(index)
             except (TypeError, ValueError):
                 index = 0
-        index = max(0, min(len(rows) - 1, index))
+        # Clamp the facing index, then resolve its visual sprite row.
+        index = max(0, min(NPC_DIRECTION_COUNT - 1, index))
         self.direction_index = index
-        frames = rows[index]
+        row = NPC_ROW_FOR_DIRECTION[index]
+        frames = rows[row]
         if not frames:
             return
 
         if walking:
-            self.animation_timer += delta_seconds
-            self.animation_elapsed += delta_seconds
-            self.animation_time += delta_seconds
-            while self.animation_timer >= NPC_FRAME_DURATION:
-                self.animation_timer -= NPC_FRAME_DURATION
-                self.frame_index = (self.frame_index + 1) % len(frames)
-                self.animation_frame = self.frame_index
-                self.current_frame = self.frame_index
-            # Keep the sprite in sync with the current facing even before the
-            # next frame boundary, so a direction change is visible at once.
+            # The walk frame is driven by distance traveled (set by
+            # _advance_walk in the movement update), exactly like the player's
+            # animation, so the feet stay in sync with the ground. Here we just
+            # display the current frame for the current facing.
             self.image = frames[self.frame_index % len(frames)]
         else:
+            # Standing still: hold the first frame of the facing row (clean
+            # idle stand) instead of freezing mid-walk-cycle. idle_time keeps
+            # ticking so draw() can add a subtle breathing bob. Reset the walk
+            # distance so the next walk starts fresh from frame 0 (the player
+            # does the same in its stop()).
             self.animation_timer = 0.0
             self.animation_elapsed = 0.0
             self.animation_time = 0.0
+            self.animation_distance = 0.0
             self.frame_index = 0
             self.animation_frame = 0
             self.current_frame = 0
+            self.idle_frame = 0
+            self.idle_time += delta_seconds
             self.image = frames[0]
 
     def update(self, game, delta_seconds):
@@ -451,17 +516,30 @@ class NPC:
                 if self.move_duration
                 else 1.0
             )
+            # Measure how far the NPC moves on screen this frame (the same
+            # isometric projection the player uses) and feed it to the
+            # distance-based walk cycle so the animation tracks the movement.
+            prev_screen_x = (self.x - self.y) * NPC_SCREEN_TILE_WIDTH
+            prev_screen_y = (self.x + self.y) * NPC_SCREEN_TILE_HEIGHT
             self.x = self.move_start[0] + (
                 self.move_target[0] - self.move_start[0]
             ) * progress
             self.y = self.move_start[1] + (
                 self.move_target[1] - self.move_start[1]
             ) * progress
+            curr_screen_x = (self.x - self.y) * NPC_SCREEN_TILE_WIDTH
+            curr_screen_y = (self.x + self.y) * NPC_SCREEN_TILE_HEIGHT
+            self._advance_walk(
+                math.hypot(
+                    curr_screen_x - prev_screen_x,
+                    curr_screen_y - prev_screen_y,
+                )
+            )
             if progress >= 1.0:
                 self.x, self.y = self.move_target
                 self.move_target = None
                 if self.move_path:
-                    self._start_next_step()
+                    self._start_next_step(game)
                 else:
                     if self.going_home:
                         self.state = "fading_out"
@@ -499,7 +577,17 @@ class NPC:
         if self.alpha < 255.0:
             image = image.copy()
             image.set_alpha(int(round(self.alpha)))
-        rect = image.get_rect(midbottom=(round(ground_position[0]), round(ground_position[1])))
+        # Gentle breathing bob while standing still so the NPC does not look
+        # frozen; no offset while walking (the walk cycle already moves it).
+        offset_y = 0
+        if not self.is_walking and not self.walking:
+            offset_y = round(math.sin(self.idle_time * 2.2) * 1.4)
+        rect = image.get_rect(
+            midbottom=(
+                round(ground_position[0]),
+                round(ground_position[1]) + offset_y,
+            )
+        )
         surface.blit(image, rect)
 
     def get_rect(self, ground_position):
