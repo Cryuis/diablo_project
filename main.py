@@ -392,7 +392,6 @@ class GridGame:
         )
         self.player_shadow_cache = {}
         self.hud = Hud(self.screen)
-        self.hud.add_message("Welcome to Tristram.")
         self.dummy_was_down = False
         self.was_inside_tent = False
         self.center_camera_on_player()
@@ -2943,16 +2942,6 @@ class GridGame:
         ):
             return self.handle_sleep_ui_event(event)
         hud = getattr(self, "hud", None)
-        if hud is not None:
-            if hud.handle_event(event):
-                return True
-            if hud.is_modal() and event.type in (
-                pygame.KEYDOWN,
-                pygame.KEYUP,
-                pygame.MOUSEBUTTONDOWN,
-                pygame.MOUSEBUTTONUP,
-            ):
-                return True
         if event.type == pygame.MOUSEWHEEL:
             if hud is None or not hud.is_over_ui(pygame.mouse.get_pos()):
                 step = 1.1 if event.y > 0 else (1 / 1.1 if event.y < 0 else 1.0)
@@ -2976,6 +2965,10 @@ class GridGame:
                             round(self.player.y) + direction[1],
                         )
                     )
+            # HUD slot highlight: press keys 1–0 to highlight a slot visually.
+            hud = getattr(self, "hud", None)
+            if hud is not None:
+                hud.handle_key(event.key)
         elif event.type == pygame.KEYUP:
             self.held_movement_keys.discard(event.key)
         elif event.type == pygame.WINDOWFOCUSLOST:
@@ -3848,8 +3841,8 @@ class GridGame:
         if self.scene_fade_alpha >= 0.5:
             self.fade_surface.set_alpha(round(self.scene_fade_alpha))
             self.screen.blit(self.fade_surface, (0, 0))
-        self.hud.draw(self.screen, self.player, self.world, self.scene)
         self.draw_sleep_ui()
+        self.hud.draw(self.screen, self.player, self.world, self.scene)
         ui_open = self.hud.panel_key is not None or self.hud.chest_panel.is_open
         interacting = (
             self.crafting_pending
