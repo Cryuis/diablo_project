@@ -96,6 +96,8 @@ KEEPERS = {
         gold=("ears", "chain"))),
     "berto": (dress(BROWN, BLACK_HAIR, (88, 118, 58), (150, 116, 66), (204, 164, 84)), dict(
         size=0.85, top="jacket", bottom="bahag", putong=CLOTH2, belt=True, beard=True)),
+    "tano": (dress(DEEP, WHITE_HAIR, (126, 84, 46), (78, 88, 96), (196, 170, 112)), dict(
+        size=0.86, broad=1.06, top="vest", bottom="malong", putong=RED, mustache=True, belt=True)),
     "ador": (dress(BROWN, BLACK_HAIR, (62, 92, 96), (138, 104, 60)), dict(
         size=0.86, belly=1.28, top="jacket", bottom="malong", putong=RED, mustache=True, belt=True)),
     "bakal": (dress(DEEP, BLACK_HAIR, (76, 52, 38), (70, 62, 56)), dict(

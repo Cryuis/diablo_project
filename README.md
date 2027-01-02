@@ -16,7 +16,7 @@ Community Edition (pygame-ce).
   as in real life: on a tree, on the trunk, on a trellis, or on the ground.
 - **Seasons:** fruit trees bear in their own season, stand bare when it is over, and
   bear again when it returns.
-- **Six shops and crafting:** buy seeds, sell your harvest, cook, brew, and forge.
+- **Seven shops and crafting:** buy seeds, sell your harvest, cook, brew, and forge.
 - **Build your place:** set down fences, torches, tables, workbenches, and more.
 - **A living village:** a datu, warriors, farmers, and shopkeepers who greet you.
 - **A living island:** trees sway in the wind, and you can wade through rivers with
@@ -41,7 +41,18 @@ panel to see all of it with the names of its places.
 
 ![World editor showing the isometric map and tile palette](./screenshot/worldedit.png)
 
-## Setup
+## Download and install
+
+1. Download **NexodusSetup.exe** from the
+   [Releases page](https://github.com/Cryuis/diablo_project/releases).
+2. Open it and press **Install**. It needs internet to download the game.
+3. Start Nexodus from the desktop or the Start menu. It updates itself from there.
+
+Windows may say "Windows protected your PC", because the installer is not signed.
+Choose **More info**, then **Run anyway**. Removing Nexodus in the Windows settings
+keeps the saved games. Python is not needed.
+
+## Setup from the source
 
 From the project directory, install the dependency:
 
@@ -73,8 +84,16 @@ The `.exe` files contain Python and pygame, not the game. They run the real
 
 Run `build_exe.bat` to rebuild them only after changing `launcher.py`,
 `launcher_window.py`, or adding a package to `requirements.txt`. To try the
-launcher without building it, run `python launcher.py`. Pushing such a change to `main` also rebuilds
-them on GitHub and publishes them on the repository's Releases page.
+launcher without building it, run `python launcher.py`.
+
+### NexodusSetup.exe
+
+The installer carries `Launcher.exe` and downloads the game with it while pictures of
+the game go by. Run `build_installer.bat` to rebuild it after `Launcher.exe` or its
+pictures in `tools/installer/pictures` change; this needs
+[NSIS](https://nsis.sourceforge.io) once. Changing the game itself needs no new
+installer. GitHub does not build these files: upload the new `NexodusSetup.exe` to the
+Releases page by hand.
 
 ### Game controls
 
@@ -102,6 +121,9 @@ them on GitHub and publishes them on the repository's Releases page.
   game hours (one hour is 25 seconds); the sign counts down. Sleeping helps.
 - **Wine:** From farming level 2, make a Tapayan at the workbench, set it down on the
   farm, and click it to fill it.
+- **Animals:** An old pasture lies in ruins across the road from your house. At farming level
+  10, Mang Tano (Alagaan) rebuilds it for gold and planks. Buy hens from him, pour Patuka
+  into the trough, stroke the hens, and pick up their eggs. Shut the gate at night.
 - **Guard your crops:** Creatures may trample open crops at night. Scarecrows, torches,
   and garlic keep them off.
 - **Saving:** The game saves when you sleep and when you quit, or from the MENU button.
@@ -112,8 +134,8 @@ them on GitHub and publishes them on the repository's Releases page.
   workbench. Put one on the belt and select it to see where it would stand. Click
   to place it, press `R` to turn it, and right-click to pick it up again. Each item
   is for outdoors (your farm), indoors (your house), or anywhere.
-- **Shops:** Six huts in town are shops: Binhi (fruit and tree seeds),
-  Gulayan (vegetables and rice), Tindahan
+- **Shops:** Seven huts in town are shops: Binhi (fruit and tree seeds),
+  Gulayan (vegetables and rice), Alagaan (animals), Tindahan
   (general store), Panday (blacksmith), Albularyo (potions), and Karpintero
   (woodwork). Click the counter to trade. Click an item to buy or sell one;
   Shift-click buys five or sells the stack.

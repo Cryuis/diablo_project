@@ -409,7 +409,7 @@ class SavingTests(FarmTest):
             self.assertEqual(2, again.hud.inventory[0]["quality"])
             can = again.hud.item_slots[7]
             self.assertEqual((9, 12, "Large Watering Can"), (can["water_charges"], can["capacity"], can["title"]))
-            self.assertEqual({"Scarecrow", "Tapayan"}, {t.name for t in again.placed["outdoor"].things()})
+            self.assertLessEqual({"Scarecrow", "Tapayan"}, {t.name for t in again.placed["outdoor"].things()})
             self.assertTrue(again.workers)
             for _ in range(30):
                 again.update(STEP)

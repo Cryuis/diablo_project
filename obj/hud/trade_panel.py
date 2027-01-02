@@ -143,7 +143,8 @@ class TradePanel:
         return True
 
     def _gives_quests(self):
-        return self.ask_quests is not None and self.shop.key in GIVERS
+        """Whether the keeper has a second window: quests, or the pasture."""
+        return self.ask_quests is not None and (self.shop.key in GIVERS or self.shop.key == "animals")
 
     def buy(self, name, count=1):
         item = make_item(name)
@@ -273,7 +274,7 @@ class TradePanel:
             button = self._quest_button()
             pygame.draw.rect(screen, (130, 94, 44) if hover == "quests" else (99, 73, 39), button, border_radius=3)
             pygame.draw.rect(screen, (184, 132, 54), button, 1, border_radius=3)
-            self._text(screen, "Quests", TEXT, self.hud.font, center=button.center)
+            self._text(screen, "Quests" if self.shop.key in GIVERS else "Pastulan", TEXT, self.hud.font, center=button.center)
         self._text(screen, "For sale", DIM, topleft=(self._cell(0, 0).left, rect.top + 86))
         self._text(screen, "Your pack", DIM, topleft=(self._cell(1, 0).left, rect.top + 86))
         self._text(screen, f"{self.player.gold} gold", GOLD, self.hud.font,

@@ -9,7 +9,7 @@ from PIL import Image
 
 from common import finish
 import plants
-from obj.items.placeables import MODELS, PLACEABLES
+from obj.items.placeables import EVERYTHING, MODELS
 
 FLAMES = 4
 
@@ -32,7 +32,7 @@ def draw(render, folder, model, turn):
 def make_all(render, folder):
     """Yield (file name, picture); the last is the table of anchors."""
     anchors = {}
-    for model, turn in sorted({shape for item in PLACEABLES.values() for shape in item.shapes}):
+    for model, turn in sorted({shape for item in EVERYTHING.values() for shape in item.shapes}):
         picture, (left, up) = draw(render, folder, model, turn)
         if model == "torch":
             pictures = [plants.flame(picture, frame, None) for frame in range(FLAMES)]

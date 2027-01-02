@@ -34,7 +34,7 @@ UNLOCKS = {
     3: "The West Field can be cleared. Look for its sign.",
     5: "The Pond Field can be cleared. Rice grows there.",
     7: "You can make the Bamboo Irrigator.",
-    10: "The Forest Field can be cleared.",
+    10: "The Forest Field can be cleared, and Mang Tano can rebuild the old pasture.",
 }
 
 

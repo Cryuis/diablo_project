@@ -203,6 +203,9 @@ _item("Mango Jam", "Sweet and thick.", 0, 104, group="produce", health=35)
 _item("Sinigang", "A sour, hot soup.", 0, 76, group="produce", health=60, mana=10)
 _item("Fruit Salad", "A bowl of everything ripe.", 0, 118, group="produce", health=45, mana=45)
 _item("Banana Cue", "Fried bananas in burnt sugar.", 0, 46, group="produce", health=30, mana=10)
+_item("Patuka", "Grain for hens. Pour it into the trough of the pasture.", 6, 2, group="seeds")
+_item("Egg", "Still warm. Hens lay one a day when they have eaten.", 0, 45, group="produce", health=10)
+_item("Torta", "Eggs fried with talong.", 0, 128, group="produce", health=60, mana=15)
 _item("Dried Mango", "Sweet strips, dried in the sun.", 0, 98, group="produce", health=25, mana=10)
 _item("Pinakbet", "Vegetables cooked down in their own juice.", 0, 142, group="produce", health=70, mana=20)
 _item("Sinangag", "Rice fried with garlic.", 0, 84, group="produce", health=50, mana=10)
@@ -258,6 +261,7 @@ STATIONS = {
         _recipe("wall", "Stone Wall", ("Stone Block", 1), makes=2, tab="Outdoor"),
         _recipe("torch", "Torch", ("Logs", 1), makes=2, tab="Outdoor"),
         _recipe("scarecrow", "Scarecrow", ("Logs", 1), ("Planks", 1), tab="Farm"),
+        _recipe("patuka", "Patuka", ("Palay", 1), makes=4, tab="Materials"),
         _recipe("sign", "Farm Sign", ("Planks", 1), tab="Outdoor"),
         _recipe("tapayan", "Tapayan", ("Stone", 4), ("Logs", 1), tab="Farm", level=2),
         _recipe("irrigator", "Bamboo Irrigator", ("Logs", 2), ("Nails", 2), tab="Farm", level=7),
@@ -308,6 +312,7 @@ STATIONS = {
         _recipe("salad", "Fruit Salad", ("Papaya", 1), ("Pinya", 1)),
         _recipe("dried_mango", "Dried Mango", ("Mangga", 2)),
         _recipe("pinakbet", "Pinakbet", ("Talong", 2), ("Kalabasa", 1), ("Bawang", 1)),
+        _recipe("torta", "Torta", ("Egg", 2), ("Talong", 2)),
         _recipe("sinangag", "Sinangag", ("Palay", 2), ("Bawang", 1)),
     ))),
     "winery": ("Tapayan", dict((
@@ -341,6 +346,9 @@ SHOPS = {
         Shop("vegetables", "Gulayan", "Vegetables & Rice", "Mang Berto", "berto",
              "Greens feed the village. Plant some, and bring me what I ask for.",
              tuple(crop.seed_name for crop in VEGETABLES) + ("Compost",), ("produce", "seeds")),
+        Shop("animals", "Alagaan", "Animals & Builder", "Mang Tano", "tano",
+             "I know that old pasture. With gold and good planks, my men can raise it again.",
+             ("Patuka",), ("produce",)),
         Shop("general", "Tindahan", "General Store", "Mang Ador", "ador",
              "Buying, selling, anything at all.",
              ("Hoe", "Axe", "Pickaxe", "Watering Can", "Logs", "Stone", "Sapling", "Planks",

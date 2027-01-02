@@ -41,6 +41,31 @@ All notable changes to this project will be documented here.
 | 13 | Trees keep standing after harvest | 0.1.87 |
 | 14 | Fruits have seasons | 0.1.88 |
 
+## [0.1.95] - January 2, 2027
+
+### Added
+
+- **NexodusSetup.exe**, an installer that shows pictures of the game while it downloads,
+  adds Nexodus to the desktop and the Start menu, and can be removed in the Windows
+  settings. `build_installer.bat` builds it from `tools/installer`.
+
+### Fixed
+
+- The README no longer says that GitHub rebuilds the `.exe` files by itself.
+
+## [0.1.94] - January 2, 2027
+
+### Added
+
+- **The old pasture**, a wreck across the road from the hero's house (`obj/farm/ranch.py`). From
+  farming level 10 it can be rebuilt with a fence, a gate, and a coop (Kulungan), and
+  later made bigger.
+- **Alagaan**, a shop kept by Mang Tano, who rebuilds the pasture and sells hens and feed.
+- **Hens** in three colors. They walk, peck, and go to bed by themselves. Fill the trough
+  and they lay an egg each morning; stroke them daily for silver and golden eggs.
+- **The gate** must be shut at night, or a wolf may hurt a hen. Hens never die.
+- Patuka, eggs, and torta. `tools/gothic/animals.py` draws the animals.
+
 ## [0.1.93] - January 2, 2027
 
 ### Added

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pygame
 
-from obj.items.placeables import PLACEABLES, turned_cells
+from obj.items.placeables import EVERYTHING, turned_cells
 
 ART = Path(__file__).resolve().parents[2] / "assets/placeables"
 ANCHORS = json.loads((ART / "anchors.json").read_text(encoding="utf-8"))
@@ -15,7 +15,7 @@ _pictures = {}
 
 def placed_picture(name, shape, frame=0):
     """The picture of an item in one of its shapes, and its anchor."""
-    item = PLACEABLES[name]
+    item = EVERYTHING[name]
     model, turn = item.shapes[shape]
     file = f"{model}_{turn}" + (f"_{frame % item.frames}" if item.frames > 1 else "")
     if file not in _pictures:
@@ -35,7 +35,7 @@ class Placed:
 
     @property
     def item(self):
-        return PLACEABLES[self.name]
+        return EVERYTHING[self.name]
 
     turn = property(lambda self: self.shape)
     station = property(lambda self: self.item.station)
@@ -73,7 +73,7 @@ class PlacedThings:
         return tuple((base[0] + x, base[1] + y) for x, y in turned_cells(model, turn))
 
     def add(self, name, model, turn, tile):
-        shape = PLACEABLES[name].shapes.index((model, turn))
+        shape = EVERYTHING[name].shapes.index((model, turn))
         thing = Placed(
             name, shape, self.base_from(tile, model, turn), self.cells_from(tile, model, turn)
         )

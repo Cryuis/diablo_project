@@ -18,6 +18,7 @@ from obj.cave.portal_cave import PortalCave
 from obj.cave.portals import BY_NUMBER, OPENS_SOON
 from obj.foes.fighting import FISTS_SECONDS, Fighting
 from obj.farm.fields import FIELDS
+from obj.farm.ranch import SHOP as RANCH_SHOP
 from obj.farm.farming import RIPE_STAGE, Farming
 from obj.farm import saving
 from obj.fence.fence import FENCE_VARIANTS, Fence
@@ -60,7 +61,7 @@ from obj.items.catalog import (
     food_energy,
     make_item,
 )
-from obj.items.placeables import ANYWHERE, INDOOR, OUTDOOR, PLACEABLES
+from obj.items.placeables import ANYWHERE, FIXED, INDOOR, OUTDOOR, PLACEABLES
 from obj.items.placed import PlacedThings, placed_picture
 from obj.npc.npc import NPC, NPC_HOME_TILE
 from obj.npc.villagers import VILLAGERS
@@ -644,7 +645,7 @@ class GridGame(Farming, Fighting):
         self.set_up_fighting()
         self.set_up_farming()
         self.hud.farm.farm = self
-        self.hud.trade.ask_quests = self.hud.farm.open_quests
+        self.hud.trade.ask_quests = self.open_side_window
 
     def add_hud_message(self, text):
         hud = getattr(self, "hud", None)
@@ -1101,9 +1102,10 @@ class GridGame(Farming, Fighting):
         if piece is not None:
             x, y = self.tile_center(*piece["reach"][0])
             kind, key = piece["service"]
-            if kind != "field":  # field signs speak for themselves below
+            if kind in ("shop", "craft"):  # field signs speak for themselves below
                 words = self.jar_words(piece["reach"][0]) if key == "winery" else None
                 self.draw_label(service_name(piece["service"]), words, (x, y - 50))
+        self.ranch.draw_labels(piece)
         for field in FIELDS.values():
             x, y = field.sign
             if field.key not in self.own_fields and (
@@ -1838,7 +1840,7 @@ class GridGame(Farming, Fighting):
         if tile is None or self.placed is None:
             return
         thing = self.placed[self.scene].at(tile)
-        if thing is None or (self.scene == "interior" and self.interior.shop is not None):
+        if thing is None or thing.name in FIXED or (self.scene == "interior" and self.interior.shop is not None):
             return
         self._stop_other_work()
         here = round(self.player.x), round(self.player.y)
@@ -2312,6 +2314,8 @@ class GridGame(Farming, Fighting):
         if self.placed is None:
             return None
         sign = self.pick_field_sign(position)
+        if sign is None and self.ranch is not None:
+            sign = self.ranch.pick(position)
         if sign is not None:
             return sign
         for thing in self.placed["outdoor"].front_to_back():
@@ -2806,6 +2810,8 @@ class GridGame(Farming, Fighting):
         self.chest_pending = self.crafting_pending = self.sleep_pending = False
         self.move_path = []
         self.pending_service = piece
+        if self.ranch is not None:
+            self.ranch.wait_for_player(piece)
         if self.is_in_reach(piece):
             return
         here = self.player.x, self.player.y
@@ -2828,6 +2834,8 @@ class GridGame(Farming, Fighting):
         if not self.is_in_reach(piece):
             return
         kind, key = piece["service"]
+        if self.ranch is not None and self.ranch.use(piece):
+            return
         if kind == "shop":
             self.open_shop_window(key)
         elif kind == "field":
@@ -2843,6 +2851,13 @@ class GridGame(Farming, Fighting):
             self.enter_portal_cave(self.portal_cave().return_tile(1))
         else:
             self.hud.trade.open_station(key, self.player)
+
+    def open_side_window(self, key):
+        """What a keeper has besides his goods: quests, or the pasture."""
+        if key == RANCH_SHOP:
+            self.hud.farm.open_ranch(True)
+        else:
+            self.hud.farm.open_quests(key)
 
     def open_shop_window(self, key):
         """A keeper waiting for finished work speaks of that first."""
@@ -5180,6 +5195,8 @@ class GridGame(Farming, Fighting):
                     drawables.append(
                         (tile[0] + tile[1], tile[0], "fruit_plant", to_view(*tile), tile)
                     )
+        if self.ranch is not None and self.scene == "outdoor":
+            self.ranch.add_drawables(drawables, figure_to_view)
         if self.foes is not None and self.scene == "outdoor":
             for index, foe in enumerate(self.foes.all):
                 ground_position = figure_to_view(foe.x, foe.y)
@@ -5267,6 +5284,10 @@ class GridGame(Farming, Fighting):
             elif drawable_type == "foe":
                 foe = self.foes.all[anchor[0]]
                 foe.draw(surface, ground_position, foe in (self.hover_foe, self.foe_target))
+            elif drawable_type == "hen":
+                self.ranch.draw_hen(surface, ground_position, anchor[0])
+            elif drawable_type == "egg":
+                self.ranch.draw_egg(surface, ground_position, anchor)
             elif drawable_type == "npc":
                 self.npcs[anchor[0]].draw(surface, ground_position)
             elif drawable_type in FENCE_VARIANTS:

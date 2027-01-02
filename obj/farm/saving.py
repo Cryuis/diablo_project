@@ -70,7 +70,7 @@ def snapshot(game):
         "crop_season": game.crop_season,
         "cleared": _tiles(game.cleared),
         "placed": {
-            scene: [[thing.name, thing.shape, list(thing.cells[0])] for thing in things.things()]
+            scene: [[thing.name, thing.shape, list(thing.cells[0])] for thing in things.things() if thing.name in PLACEABLES]
             for scene, things in game.placed.items()
         },
         "farm_seed": game.farm_seed,
@@ -78,6 +78,7 @@ def snapshot(game):
         "offers": {giver: [quest.to_dict() for quest in quests] for giver, quests in game.offers.items()},
         "fields": sorted(game.own_fields),
         "field_work": game.field_work,
+        "ranch": game.ranch.to_dict(),
         "jars": [[*cell, name, ready] for cell, (name, ready) in game.jars.items()],
     }
 
@@ -133,7 +134,9 @@ def restore(game, data):
     game.jars = {(x, y): (name, ready) for x, y, name, ready in data["jars"]}
     game.put_up_signs()
     for key in game.field_work:
-        game.call_workers(key)
+        game.call_workers(FIELDS[key].rect)
+    if "ranch" in data:  # older saves have none
+        game.ranch.restore(data["ranch"])
     game.farm_today = game.farm_day()
     game.raining = game.rains_on(game.farm_today)
     game._sync_time_state()

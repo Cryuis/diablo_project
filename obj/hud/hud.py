@@ -1337,7 +1337,7 @@ class Hud:
             screen.get_width() - 60,
             round((680 if self.panel_key == "map" else 440) * self.scale),
         )
-        preferred_height = {"map": 530, "quests": 372, "menu": 350, "char": 388}.get(self.panel_key, 320)
+        preferred_height = {"map": 530, "quests": 394, "menu": 350, "char": 388}.get(self.panel_key, 320)
         height = min(
             screen.get_height() - self.hud_height - 40,
             round(preferred_height * self.scale),

@@ -80,6 +80,7 @@ VILLAGERS = (
         "merchant", "Banog", "merchant", (99, 122), roam=3,
         lines=(
             "Binhi sells the seeds of every fruit. For vegetables and rice, go to Gulayan.",
+            "Mang Tano at Alagaan dreams of the old pasture across from your house. Help him raise it.",
             "Aling Sinta and Mang Berto always need something grown. Ask them for work.",
             "The albularyo has a potion table. Spinach and a log, brewed together, close a wound.",
             "The general store buys almost anything. The others only want what they trade in.",

@@ -9,6 +9,7 @@ import random
 import pygame
 
 from obj.farm.fields import FIELDS, holds, hours_words
+from obj.farm.ranch import Ranch
 from obj.farm.quests import GIVERS, UNLOCKS, Season, level_for, morning_offers
 from obj.items.catalog import CROPS, ITEMS, QUALITY_NAMES, SEASON_NAMES, make_item
 from obj.npc.npc import NPC
@@ -45,6 +46,7 @@ class Farming:
     drag_last = None
     work_line = ()
     workers = ()
+    ranch = None  # the old pasture and its animals
     report = ()
 
     def set_up_farming(self):
@@ -59,6 +61,7 @@ class Farming:
         self.raining = self.rains_on(self.farm_today)
         self._rain = [(random.random(), random.random(), random.uniform(0.8, 1.3)) for _ in range(RAIN_STREAKS)]
         self.put_up_signs()
+        self.ranch = Ranch(self)
         self.ask_for_work()
 
     # ---- days and weather --------------------------------------------------------
@@ -95,6 +98,7 @@ class Farming:
             self.tell(f"{WINDS[self.season_on(today)]} rain waters your farm today.")
         self.wet(tile for tile in self.tilled_tiles if self.in_paddy(*tile))
         self.run_irrigators()
+        self.ranch.morning()
         ripe = sum(self.is_crop_ready(tile) for tile in self.planted_tiles)
         if ripe:
             self.tell(f"{ripe} {'crop is' if ripe == 1 else 'crops are'} ready to harvest.")
@@ -294,8 +298,8 @@ class Farming:
     def field_trouble(self, key):
         """Why work on a field cannot begin, or None."""
         field = FIELDS[key]
-        if self.field_work:
-            return "The workers are busy on another field."
+        if self.field_work or self.ranch.work is not None:
+            return "The workers are busy on other land."
         if self.player.farm_level < field.level:
             return f"You need farming level {field.level}."
         if self.player.gold < field.gold:
@@ -316,11 +320,11 @@ class Farming:
         self.hud.consume_items([("Planks", field.planks)])
         self.field_work[key] = self.world_time
         self.add_hud_message(f"Workers begin on the {field.name}. It takes {field.hours} hours.")
-        self.call_workers(key)
+        self.call_workers(field.rect)
         return True
 
-    def call_workers(self, key):
-        left, top, width, height = FIELDS[key].rect
+    def call_workers(self, land):
+        left, top, width, height = land
         for i, (name, look) in enumerate(WORKER_LOOKS):
             at = self.find_open_tile_near((left + width * (i + 1) // 4, top + height // 2), 5)
             if at is None:
@@ -377,6 +381,7 @@ class Farming:
                 self.dismiss_workers()
                 self._field_waste.pop(key, None)
                 self.tell(f"The {field.name} is ready. Plow it whenever you like!")
+        self.ranch.update(delta)
         self.chips_in -= delta
         if self.workers and self.chips_in <= 0 and self.scene == "outdoor":
             self.chips_in = 0.7

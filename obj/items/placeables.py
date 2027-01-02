@@ -39,6 +39,14 @@ MODELS = {
     "cooking_pot": Model(38, 1, 1.8, 16),
     "tapayan": Model(46, 1, 1.5, 12),
     "irrigator": Model(47, 1, 1.9, 12),
+    "broken_fence": Model(54, 1, 1.1, 12),
+    "fence_stump": Model(55, 1, .7, 12),
+    "fallen_coop": Model(56, 3, 2.2, 26, tuple((x, y) for x in range(3) for y in range(3))),
+    "coop": Model(57, 3, 4.2, 34, tuple((x, y) for x in range(3) for y in range(3))),
+    "big_coop": Model(58, 4, 5.6, 40, tuple((x, y) for x in range(4) for y in range(4))),
+    "trough": Model(59, 2, .9, 14, ((0, 0), (0, 1))),
+    "full_trough": Model(67, 2, .9, 14, ((0, 0), (0, 1))),
+    "shut_gate": Model(68, 1, 1.8, 12),
     "forge": Model(32, 2, 3.3, 16, ((0, 0), (1, 0), (0, 1), (1, 1))),
 }
 
@@ -100,3 +108,21 @@ PLACEABLES = {
         Placeable("Anvil", ANYWHERE, _turns("anvil"), "anvil"),
     )
 }
+
+# What belongs to the old pasture. Nobody carries these: obj/farm/ranch.py sets them up.
+FIXED = {
+    item.name: item
+    for item in (
+        Placeable("Broken Fence", OUTDOOR, _turns("broken_fence")),
+        Placeable("Fence Stump", OUTDOOR, _turns("fence_stump", 2), solid=False),
+        Placeable("Fallen Coop", OUTDOOR, _turns("fallen_coop", 1)),
+        Placeable("Pasture Fence", OUTDOOR, _turns("fence", 2) + _turns("fence_corner")),
+        Placeable("Shut Gate", OUTDOOR, (("shut_gate", 0),)),
+        Placeable("Open Gate", OUTDOOR, (("gate", 2),), solid=False),
+        Placeable("Kulungan", OUTDOOR, _turns("coop", 1)),
+        Placeable("Big Kulungan", OUTDOOR, _turns("big_coop", 1)),
+        Placeable("Trough", OUTDOOR, _turns("trough", 1)),
+        Placeable("Full Trough", OUTDOOR, _turns("full_trough", 1)),
+    )
+}
+EVERYTHING = {**PLACEABLES, **FIXED}

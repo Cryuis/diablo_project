@@ -577,7 +577,27 @@ def strips_icon(i):
         i.solid(i.oval(13 + k * 4.4, 25 + 3 * (k % 2), 13, 4.4, 1.25 + 0.1 * (k % 3), 2.4), (232, 148, 46), i.speckle(0.3, 90), 0.2)
 
 
+def eggs(i):
+    for x, y, c in ((17, 30, (226, 190, 150)), (31, 31, (240, 222, 196)), (24, 20, (214, 170, 126))):
+        i.solid(i.outline(x, y, lambda a: 9.5 + 2.2 * np.clip(-np.sin(a), 0, 1) ** 2), c, i.speckle(0.07), 0.5)
+
+
+def feed_sack(i):
+    i.solid(i.oval(24, 30, 15, 13), (176, 142, 92), i.speckle(0.18, 60), 0.08)
+    i.solid(i.oval(24, 17, 10.5, 4), (118, 90, 54), gloss=0.05)
+    i.solid(i.oval(24, 16, 9, 4.4), (224, 178, 82), i.speckle(0.4, 90), 0.1)
+    i.line(15, 21, 33, 21, 2, (120, 44, 32))
+
+
+def torta(i):
+    i.solid(i.oval(24, 27, 20, 14), (120, 82, 54), gloss=0.2)
+    i.solid(i.oval(24, 25, 16.5, 10), (232, 182, 72), i.speckle(0.28, 70), 0.3)
+    for x, y in ((16, 24), (25, 21), (31, 26), (22, 29)):
+        i.solid(i.oval(x, y, 3.4, 1.9, 0.4), (112, 62, 104), gloss=0.2)
+
+
 GOODS = {
+    "egg": eggs, "patuka": feed_sack, "torta": torta,
     "ubas_wine": wine((112, 40, 84)), "duhat_wine": wine((74, 48, 126)), "mango_wine": wine((230, 158, 46)),
     "lambanog": wine((206, 216, 206)), "tapuy": wine((226, 206, 150)), "dried_mango": strips_icon,
     "pinakbet": bowl((122, 92, 48), ((110, 52, 128), (226, 138, 48), (126, 168, 62), (236, 222, 190), (150, 190, 72))),

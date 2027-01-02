@@ -34,6 +34,7 @@ VILLAGE = [62, 99, 64, 46]  # holds the whole town wall: left, top, width, heigh
 SHOPS = {
     "seeds": (106, 123),
     "vegetables": (111, 130),
+    "animals": (85, 134),
     "general": (92, 129),
     "smith": (102, 134),
     "healer": (72, 105),

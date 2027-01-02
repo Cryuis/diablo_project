@@ -3,6 +3,7 @@
 import pygame
 
 from obj.farm.fields import FIELDS
+from obj.farm import ranch as pasture
 from obj.farm.quests import GIVERS, MAX_LEVEL, level_span
 from obj.hud.trade_panel import BAD, DIM, EDGE, GOLD, HEIGHT, MARGIN, TEXT, WIDTH, TradePanel
 from obj.items.catalog import CROP_BY_SEED, CROPS, ITEMS
@@ -25,11 +26,12 @@ class FarmPanel(TradePanel):
         self.farm = None
         self.giver = None
         self.field = None
+        self.ranch_open = self.at_seller = False
         self._buttons = []  # (what it does, its place), as last drawn
 
     @property
     def is_open(self):
-        return self.giver is not None or self.field is not None
+        return self.giver is not None or self.field is not None or self.ranch_open
 
     def _show(self, size):
         self._opened()
@@ -46,8 +48,15 @@ class FarmPanel(TradePanel):
         self._show((560, 350))
         self.giver, self.field = None, key
 
+    def open_ranch(self, at_seller):
+        """The pasture: from its sign to look, at the seller's to pay."""
+        self._show((680, HEIGHT))
+        self.giver = self.field = None
+        self.ranch_open, self.at_seller = True, at_seller
+
     def close(self):
         self.giver = self.field = None
+        self.ranch_open = False
 
     def _layout(self, screen):
         size = screen.get_size() if hasattr(screen, "get_size") else screen
@@ -68,7 +77,7 @@ class FarmPanel(TradePanel):
             if hit == "close" or not self.rect.collidepoint(event.pos):
                 self.close()
             elif hit == "trade":
-                giver = self.giver
+                giver = self.giver or pasture.SHOP
                 self.close()
                 farm.open_shop_window(giver)
             elif hit == "hand in":
@@ -78,6 +87,10 @@ class FarmPanel(TradePanel):
             elif hit == "start":
                 if farm.start_field(self.field):
                     self.close()
+            elif hit == "build":
+                farm.ranch.build()
+            elif hit == "hen":
+                farm.ranch.buy_hen()
             elif isinstance(hit, int):
                 farm.take_quest(farm.offers[self.giver][hit])
         return True
@@ -107,6 +120,8 @@ class FarmPanel(TradePanel):
         self._text(screen, "X", TEXT, center=close.center)
         if self.giver is not None:
             self._draw_quests(screen, hover)
+        elif self.ranch_open:
+            self._draw_ranch(screen, hover)
         else:
             self._draw_field(screen, hover)
 
@@ -191,6 +206,77 @@ class FarmPanel(TradePanel):
         ready = farm.field_trouble(self.field) is None
         self._press(screen, "start", "Hire the workers" if ready else "Not yet", button, hover, ready)
 
+    def _draw_ranch(self, screen, hover):
+        farm, rect, hud, ranch = self.farm, self.rect, self.hud, self.farm.ranch
+        self._text(screen, ranch.now.name, GOLD, hud.title_font, center=(rect.centerx, rect.top + 56))
+        if self.at_seller:
+            self._press(screen, "trade", "Buy and sell", pygame.Rect(rect.left + MARGIN, rect.top + 44, 104, 26), hover)
+        self._text(screen, ranch.now.words, TEXT, midtop=(rect.centerx, rect.top + 84))
+        left, right, y = rect.left + MARGIN, rect.centerx + 14, rect.top + 122
+        # His hens, on the left.
+        self._text(screen, f"Hens   {len(ranch.hens)} of {ranch.now.birds}", GOLD, hud.font, topleft=(left, y))
+        row = y + 28
+        today = farm.farm_day()
+        for hen in ranch.hens:
+            self._text(screen, hen.name, TEXT, topleft=(left, row))
+            for k in range(5):
+                self._heart(screen, left + 104 + k * 17, row + 8, hen.hearts >= (k + 1) * 20 - 10)
+            state = "Hurt" if hen.hurt else "Stroked" if hen.petted == today else ""
+            self._text(screen, state, BAD if hen.hurt else GOOD, topleft=(left + 200, row))
+            row += 23
+        if not ranch.hens:
+            self._text(screen, "None yet." if ranch.stage else "Not in this wreck.", DIM, topleft=(left, row))
+        if ranch.stage:
+            self._text(screen, f"Food in the trough: {ranch.feed} of {ranch.now.birds * pasture.FEED_DAYS}",
+                       BAD if ranch.hens and not ranch.feed else DIM, topleft=(left, rect.bottom - 122))
+            if self.at_seller:
+                room = len(ranch.hens) < ranch.now.birds
+                button = pygame.Rect(left, rect.bottom - 92, 210, 34)
+                self._press(screen, "hen", f"Buy a hen: {pasture.PRICE} gold" if room else "No room for more", button, hover,
+                            room and farm.player.gold >= pasture.PRICE)
+        # What can be built, on the right.
+        stage = ranch.coming
+        pygame.draw.line(screen, EDGE, (rect.centerx, y), (rect.centerx, rect.bottom - 58))
+        if stage is None:
+            self._text(screen, "Finished", GOLD, hud.font, topleft=(right, y))
+            self._text(screen, "Nothing more to build.", DIM, topleft=(right, y + 28))
+            return
+        from obj.hud.hud import _wrap_text  # hud.py imports this module
+
+        self._text(screen, f"Next: {stage.name}", GOLD, hud.font, topleft=(right, y))
+        row = y + 28
+        for line in _wrap_text(hud.log_font, stage.words, rect.right - MARGIN - right):
+            self._text(screen, line, TEXT, topleft=(right, row))
+            row += 19
+        row += 12
+        if ranch.work is not None:
+            self._text(screen, ranch.words(), GOLD, hud.title_font, topleft=(right, row))
+            self._bar(screen, pygame.Rect(right, row + 48, rect.right - MARGIN - right, 12),
+                      1 - ranch.hours_left() / stage.hours)
+            return
+        planks = hud.item_count("Planks")
+        for words, fine in (
+            (f"Farming level {stage.level}   (you are {farm.player.farm_level})", farm.player.farm_level >= stage.level),
+            (f"{stage.gold:,} gold   (you have {farm.player.gold:,})", farm.player.gold >= stage.gold),
+            (f"{stage.planks} planks   (you have {planks})", planks >= stage.planks),
+        ):
+            self._text(screen, words, GOOD if fine else BAD, topleft=(right, row))
+            row += 23
+        self._text(screen, f"Takes {stage.hours} hours.", DIM, topleft=(right, row + 4))
+        if self.at_seller:
+            ready = ranch.trouble() is None
+            self._press(screen, "build", ("Rebuild it" if ranch.stage == 0 else "Make it bigger") if ready else "Not yet",
+                        pygame.Rect(right, rect.bottom - 92, 210, 34), hover, ready)
+        else:
+            self._text(screen, f"{pasture.KEEPER} in town can build it.", TEXT, topleft=(right, rect.bottom - 82))
+
+    @staticmethod
+    def _heart(screen, x, y, full):
+        color = (206, 48, 54) if full else (58, 40, 36)
+        pygame.draw.circle(screen, color, (x - 3, y - 2), 4)
+        pygame.draw.circle(screen, color, (x + 3, y - 2), 4)
+        pygame.draw.polygon(screen, color, ((x - 7, y), (x + 7, y), (x, y + 8)))
+
     @staticmethod
     def _bar(screen, rect, part):
         pygame.draw.rect(screen, (9, 7, 6), rect)
@@ -234,3 +320,6 @@ class FarmPanel(TradePanel):
             self._text(screen, farm.field_state(key), GOOD if own else GOLD if key in farm.field_work else DIM,
                        topright=(content.right, y))
             y += 21
+        self._text(screen, farm.ranch.now.name, TEXT, topleft=(x, y))
+        self._text(screen, farm.ranch.words(), GOOD if farm.ranch.stage and farm.ranch.work is None else
+                   GOLD if farm.ranch.work is not None else DIM, topright=(content.right, y))

@@ -46,6 +46,12 @@ SHOP_ROOMS = {
         ("barrel", (6, 0), None), ("pots", (2, 11), None),
         ("cooking_pot", (5, 10), ("craft", "kitchen")),
     ),
+    "animals": (
+        ("shelf", (0, 1), None), ("firewood", (0, 9), None),
+        ("barrel", (2, 0), None), ("barrel", (4, 0), None),
+        ("fruit_crate", (6, 0), None),
+        ("saw_bench", (5, 9), ("craft", "sawbench")),
+    ),
     "general": (
         ("shelf", (0, 1), None), ("shelf", (0, 3), None),
         ("shelf", (0, 8), None), ("shelf", (0, 10), None),

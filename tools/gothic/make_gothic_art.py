@@ -43,6 +43,7 @@ FLAMES = 4
 SHOP_SIGNS = {
     "seeds": "assets/items/mangga.png",
     "vegetables": "assets/items/talong.png",
+    "animals": "assets/items/egg.png",
     "general": "assets/items/wooden_crate.png",
     "smith": "assets/items/iron_ingot.png",
     "healer": "assets/items/healing_potion.png",

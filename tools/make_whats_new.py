@@ -1,6 +1,7 @@
 """Record the "What's new" picture of the README by playing each change in the real game.
 
-    python tools/make_whats_new.py
+    python tools/make_whats_new.py          the GIF for the README
+    python tools/make_whats_new.py --mp4    a video: larger, smoother, in full color
 
 Needs ffmpeg, numpy, and opencv-python, besides what the game needs. Each scene below is a function that sets
 up the game and then calls film.roll(seconds). To announce other changes, edit the
@@ -32,8 +33,10 @@ from obj.items.catalog import make_item  # noqa: E402
 
 OUT = ROOT / "screenshot/whats_new_farm.gif"
 TITLE = "What's new: the farm, a sword, and portals"
-WIDTH, VIEW, BAR = 640, 360, 64
-FPS = 8
+VIDEO = "--mp4" in sys.argv
+SCALE = 2 if VIDEO else 1
+WIDTH, VIEW, BAR = 640, 360, 64  # of the GIF; the video is twice as large
+FPS = 30 if VIDEO else 8
 COLORS = 160
 SAME = 14  # a color that changes less than this is left alone, which keeps the file small
 STEP = 1 / 60
@@ -46,13 +49,13 @@ class Film:
     def __init__(self, folder):
         self.folder, self.count, self.scene, self.scenes = Path(folder), 0, 0, 1
         self.title = self.words = ""
-        self.game = self.last = None
+        self.game = self.last = self.video = None
         self.mouse = (0, 0)
         self.window = None  # the part of the screen that is shown; None is round the hero
         pygame.mouse.get_pos = lambda: self.mouse
         text = str(main.TEXT_FONT_PATH)
-        self.big, self.small = pygame.font.Font(text, 23), pygame.font.Font(text, 15)
-        self.name = pygame.font.Font(str(ROOT / "font/nexodus.ttf"), 74)
+        self.big, self.small = pygame.font.Font(text, 23 * SCALE), pygame.font.Font(text, 15 * SCALE)
+        self.name = pygame.font.Font(str(ROOT / "font/nexodus.ttf"), 74 * SCALE)
 
     def new_game(self, hour=10, day=0):
         random.seed(7)
@@ -107,23 +110,28 @@ class Film:
                 return
 
     def shoot(self, screen):
+        k = SCALE
         area = self.window or pygame.Rect(320, 160, WIDTH, VIEW)
         view = screen.subsurface(area)
-        if area.size != (WIDTH, VIEW):
-            view = pygame.transform.smoothscale(view, (WIDTH, VIEW))
-        sheet = pygame.Surface((WIDTH, VIEW + BAR))
+        if area.size != (WIDTH * k, VIEW * k):
+            view = pygame.transform.smoothscale(view, (WIDTH * k, VIEW * k))
+        sheet = pygame.Surface((WIDTH * k, (VIEW + BAR) * k))
         sheet.fill(DARK)
         sheet.blit(view, (0, 0))
-        pygame.draw.line(sheet, EDGE, (0, VIEW), (WIDTH, VIEW))
+        pygame.draw.line(sheet, EDGE, (0, VIEW * k), (WIDTH * k, VIEW * k), k)
         if self.title:
             number = self.small.render(f"{self.scene}/{self.scenes}", True, DIM)
-            sheet.blit(number, (12, VIEW + 23))
-            sheet.blit(self.big.render(self.title, True, GOLD), (68, VIEW + 7))
-            sheet.blit(self.small.render(self.words, True, (206, 184, 146)), (68, VIEW + 36))
-            pygame.draw.rect(sheet, GOLD, (0, VIEW + BAR - 4, WIDTH * self.scene // self.scenes, 4))
+            sheet.blit(number, (12 * k, (VIEW + 23) * k))
+            sheet.blit(self.big.render(self.title, True, GOLD), (68 * k, (VIEW + 7) * k))
+            sheet.blit(self.small.render(self.words, True, (206, 184, 146)), (68 * k, (VIEW + 36) * k))
+            pygame.draw.rect(sheet, GOLD, (0, (VIEW + BAR - 4) * k, WIDTH * k * self.scene // self.scenes, 4 * k))
         self.save(sheet)
 
     def save(self, sheet):
+        if VIDEO:
+            self.video.stdin.write(pygame.image.tobytes(sheet, "RGB"))
+            self.count += 1
+            return
         now = pygame.surfarray.array3d(sheet).astype(np.int16)
         if self.last is not None:
             still = np.abs(now - self.last).max(2) < SAME
@@ -139,15 +147,17 @@ class Film:
         self.stand(58, 152)
         self.run(0.2)
         game.draw_grid()
-        sheet = pygame.Surface((WIDTH, VIEW + BAR))
+        k = SCALE
+        sheet = pygame.Surface((WIDTH * k, (VIEW + BAR) * k))
         sheet.fill(DARK)
-        sheet.blit(game.screen, (0, 0), (320, 160, WIDTH, VIEW))
-        veil = pygame.Surface((WIDTH, VIEW), pygame.SRCALPHA)
+        view = game.screen.subsurface((320, 160, WIDTH, VIEW))
+        sheet.blit(pygame.transform.smoothscale(view, (WIDTH * k, VIEW * k)) if k > 1 else view, (0, 0))
+        veil = pygame.Surface((WIDTH * k, VIEW * k), pygame.SRCALPHA)
         veil.fill((8, 6, 5, 190))
         sheet.blit(veil, (0, 0))
         for font, text, y in ((self.name, "NEXODUS", 140), (self.big, TITLE, 216)):
             line = font.render(text, True, GOLD if font is self.name else (226, 210, 178))
-            sheet.blit(line, line.get_rect(center=(WIDTH // 2, y)))
+            sheet.blit(line, line.get_rect(center=(WIDTH * k // 2, y * k)))
         for _ in range(round(seconds * FPS)):
             self.save(sheet)
 
@@ -442,12 +452,24 @@ def record(names=()):
     with tempfile.TemporaryDirectory() as folder:
         film = Film(folder)
         film.scenes = len(chosen)
+        if VIDEO:
+            film.video = subprocess.Popen([
+                "ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
+                "-s", f"{WIDTH * SCALE}x{(VIEW + BAR) * SCALE}", "-r", str(FPS), "-i", "-",
+                "-c:v", "libx264", "-preset", "slow", "-crf", "20", "-pix_fmt", "yuv420p",
+                "-movflags", "+faststart", str(OUT.with_suffix(".mp4"))], stdin=subprocess.PIPE)
         film.title_card(1.5)
         for film.scene, scene in enumerate(chosen, 1):
             film.title, film.words = scene.__doc__.split(" | ")
             first, film.last = film.count, None
             scene(film)
             print(f"{scene.__name__}: {(film.count - first) / FPS:.1f} s", flush=True)
+        if VIDEO:
+            film.video.stdin.close()
+            if film.video.wait():
+                raise SystemExit("ffmpeg could not write the video")
+            print(OUT.with_suffix(".mp4").name, film.count, "pictures")
+            return
         make_palette(Path(folder))
         subprocess.run([
             "ffmpeg", "-y", "-loglevel", "error", "-framerate", str(FPS), "-i", f"{folder}/%05d.png",
@@ -457,4 +479,4 @@ def record(names=()):
 
 
 if __name__ == "__main__":
-    record(sys.argv[1:])
+    record([name for name in sys.argv[1:] if name != "--mp4"])
